@@ -1,0 +1,32 @@
+// For format details, see https://aka.ms/devcontainer.json. For config options, see the
+// README at: https://github.com/devcontainers/templates/tree/main/src/javascript-node
+{
+  "name": "Node.js",
+  // Or use a Dockerfile or Docker Compose file. More info: https://containers.dev/guide/dockerfile
+  "image": "mcr.microsoft.com/devcontainers/javascript-node:26-bookworm",
+  "mounts": ["source=basketball-scoreboard-claude-code-config,target=/home/node/.claude,type=volume"],
+  "containerEnv": {
+    "CLAUDE_CONFIG_DIR": "/home/node/.claude"
+  },
+  // Features to add to the dev container. More info: https://containers.dev/features.
+  // "features": {},
+
+  // Use 'forwardPorts' to make a list of ports inside the container available locally.
+  "forwardPorts": [3000, 8080, 4200],
+  "remoteEnv": {
+    "SSH_AUTH_SOCK": null
+  },
+
+  // Use 'postCreateCommand' to run commands after the container is created.
+"postCreateCommand": "sudo chown node:node /home/node/.claude && npm install && npm install --prefix app && npx -y playwright install --with-deps chromium",
+  // Configure tool-specific properties.
+  "customizations": {
+    "vscode": {
+      "settings": {},
+      "extensions": ["esbenp.prettier-vscode", "ecmel.vscode-html-css", "mhutchie.git-graph", "anthropic.claude-code"]
+    }
+  }
+
+  // Uncomment to connect as root instead. More info: https://aka.ms/dev-containers-non-root.
+  // "remoteUser": "root"
+}

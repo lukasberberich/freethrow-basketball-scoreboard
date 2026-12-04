@@ -1,0 +1,339 @@
+# AGENTS.md
+
+Guidance for AI coding agents working in this repository.
+
+## What this is
+
+A local basketball scoreboard used at home games. A laptop at the scorer's table runs a small Node server. The browser
+opens three different frontends:
+
+| Route         | File                                                                                 | Purpose                                                                                   |
+| ------------- | ------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------- |
+| `/controller` | [app/client/src/controller/Controller.jsx](app/client/src/controller/Controller.jsx) | Operator UI: score, fouls, timeouts, clocks, sponsors, sounds, settings                   |
+| `/view`       | [app/client/src/view/View.jsx](app/client/src/view/View.jsx)                         | Full-screen display for fans on the gym TV (read-only)                                    |
+| `/stream`     | [app/client/src/stream/Stream.jsx](app/client/src/stream/Stream.jsx)                 | Compact score bar (`height: 10vw`) for overlays in a live stream (read-only), no sponsors |
+| `/`           | [app/client/src/App.jsx](app/client/src/App.jsx)                                     | Landing page with links to the three above                                                |
+
+The user-facing manual is in German ([docs/Anleitung.md](docs/Anleitung.md)). [README.md](README.md) is the (German)
+project page for GitHub: short description, installation, technical overview. Keep features in the manual and
+setup/build details in the README. All UI text is German. Keep new UI strings German and in the same style (mostly upper
+case for dialogs and alerts).
+
+## Folder structure
+
+Everything the program itself needs lives in [app/](app/); everything around it (docs, packaging, CI, editor config)
+stays outside.
+
+| Path                       | Contents                                                                                               |
+| -------------------------- | ------------------------------------------------------------------------------------------------------ |
+| [app/](app/)               | The program: one npm package (`package.json`, `vite.config.js`, `jsconfig.json`) for server and client |
+| [app/server/](app/server/) | Node server (`main.js`, `paths.js`, `security.js`)                                                     |
+| [app/shared/](app/shared/) | Code used by server and client: `actions.js` (WebSocket action names), `soundboard.js`                 |
+| [app/client/](app/client/) | Vite root: `index.html`, `src/`, `public/` (bundled assets: buzzers, fonts, icons, favicon)            |
+| `app/dist/`                | Built client (git-ignored, emptied by every `vite build`)                                              |
+| `data/`                    | Runtime data, git-ignored: `db/`, `uploads/`, `config.json`                                            |
+| [docs/](docs/)             | `Anleitung.md` (manual), `img/` (screenshots, logo)                                                    |
+| [scripts/](scripts/)       | `package.js` (portable build), `generate-buzzer.mjs` (buzzer MP3)                                      |
+| `build/`, `release/`       | Packaging output (git-ignored)                                                                         |
+
+The root `package.json` only holds tooling (esbuild, the `node` binary for packaging) and scripts that delegate to
+`app/`.
+
+## Tech stack
+
+- **Server**: [app/server/main.js](app/server/main.js), plain Node (ESM, like all of `app/`), with `ws` and
+  `mime-types`, plus the built-in `node:sqlite`. There is no framework. The project targets **Node 26** (devcontainer
+  image, `node` npm dependency, CI); the minimum for `node:sqlite` without a flag is Node 22.13.
+- **Client**: [app/client/](app/client/), SolidJS + `@solidjs/router` + `@solidjs/meta`, built with Vite. It uses plain
+  JS/JSX, not TypeScript. `reconnecting-websocket` handles the socket.
+- **Styling**: global CSS in [app/client/src/main.css](app/client/src/main.css). Layout is a 12×12 CSS grid (`.main`)
+  with utility classes: `rs-N` = row span, `cs-N` = column span, `fs-N` = font size, plus `center`, `stretch`, and so
+  on. Reuse these classes instead of adding one-off styles.
+- **Colors**: palette as CSS variables in `:root` of [main.css](app/client/src/main.css): `--positive`, `--negative`,
+  `--action` (each with `-hover` / `-active`), `--on-color` (text on them), `--neutral` (+ `-hover` / `-active`),
+  `--surface`, `--highlight`, `--display-background` (display/stream without background image, `m.NO_BACKGROUND_COLOR`).
+  Use these instead of literal colors (`.btn-add` / `.btn-sub` / `.btn-primary` are built on them). Inside the
+  controller's `#main` and in every `dialog`, `--surface` and `--neutral*` are overridden with tones mixed from the
+  controller's text color. Dialogs take the controller's colors: the Controller sets `--line-color`,
+  `--dialog-background` and `color-scheme` (`m.getColorScheme`) on `#main`, on the `.controller-dialogs` wrapper and on
+  the menu `#menu` (panel in the dialog style), and the `dialog` rules in main.css read them (background, text, borders,
+  inputs, neutral `.btn` as tiles, titles). So no literal grays or `white` in dialog styles; use `var(--dialog-border)`,
+  `var(--surface)`, `.hint` (opacity). Destructive confirm dialogs use `DANGER_DIALOG_STYLE` from `ConfirmDialog.jsx`.
+  View and Stream still use some literal colors (bonus red, possession arrow).
+- **Formatting**: Prettier ([.prettierrc](.prettierrc)): single quotes, `printWidth: 120`, `proseWrap: always`.
+- **Code style**: always use braces for `if`, with the body on its own line, also for guard clauses. Never write a
+  single-line `if (x) return;`. Prettier does not enforce this.
+- **Tests**: Vitest (v3, matches Vite 5) in [app/](app/), environment `node` (set in
+  [app/vite.config.js](app/vite.config.js), which also sets `test.dir` to all of `app/`; no jsdom, no component tests).
+  Test files sit next to the code as `*.test.js` ([gametime.test.js](app/client/src/gametime.test.js),
+  [main.test.js](app/client/src/main.test.js)). Run `npm test` (root or `app/`) or `npm run test:watch` in `app/`. Only
+  pure functions are tested, the clock and period logic is tested through
+  [clocklogic.test.js](app/client/src/clocklogic.test.js) (incl. whole simulated games); the Controller glue itself and
+  the components are not. No linter. The tests are part of the build: `npm run build` in `app/` is
+  `vitest run && vite build`, so a failing test stops the build and `npm run package`.
+  [.github/workflows/test.yml](.github/workflows/test.yml) runs them on every push and pull request; the release
+  workflow runs them as its own step before packaging.
+- **Add tests with every change, where possible**: new or changed behavior (bug fixes included) gets new or updated
+  tests in the matching `*.test.js`. If the logic sits in a component, move it into a pure function in a plain `.js`
+  module (as with `clocklogic.js` / `gametime.js`) and test that instead of leaving it untested. Run `npm test` before
+  finishing. Where tests are not practical (markup, styling, audio, WebSocket/server code), say so and describe how the
+  change was checked instead.
+
+## Running
+
+```bash
+# install
+npm install && npm install --prefix app
+
+# production-like: build the client, then serve app/dist on :3000 (+ WebSocket on :8080)
+npm run build --prefix app
+node app/server/main.js            # binds 127.0.0.1 (same as `npm start`)
+node app/server/main.js --host     # binds 0.0.0.0 (needed so other devices, e.g. a streaming PC, can open /view or /stream)
+
+# development
+node app/server/main.js --dev      # verbose IN/OUT logging; serves app/client/public instead of app/dist (uploads still go to data/uploads)
+npm run dev --prefix app           # Vite dev server on :4200 (serves the app, proxies /logos, /sponsors, /backgrounds to :3000; the Node server is also needed for the WebSocket)
+# in dev mode open http://localhost:4200/controller — :3000 answers 404 because app/client/public has no index.html
+```
+
+Flags can be combined (`node app/server/main.js --dev --host`). Paths are resolved relative to `main.js`, not the
+working directory: `staticDir` (`app/dist`, with `--dev` `app/client/public`) and `dataDir` (= `data/` at the repo root,
+holds `db/`, `uploads/` and `config.json`). The gym laptop runs the portable release (its start script comes from
+`scripts/package.js`); running from the repo is only for development. The devcontainer forwards ports 3000, 8080
+and 4200.
+
+[.vscode/launch.json](.vscode/launch.json) has `Launch Node` (`app/server/main.js --dev`), `Launch Front` (Vite dev
+server in `app/`) and the compound `Launch Node + Front`, which starts both.
+
+### Packaging
+
+`npm run package` (or `package:win` / `package:linux`) builds the client and runs
+[scripts/package.js](scripts/package.js). The script:
+
+- bundles `app/server/main.js` (ESM) with esbuild into one CommonJS file (the SEA main; `import.meta.dirname` is defined
+  as `""`, it is only used outside the package),
+- turns it into a Node Single Executable Application with `node --build-sea` (Node >= 25.5; the config's `executable` is
+  the target's Node binary). That binary must be the _same_ version as the Node running the script (the Windows
+  `node.exe` is downloaded into `build/node-cache/`). npm scripts use the `node` npm dependency
+  (`node_modules/.bin/node`), so its version is the one that gets shipped.
+- writes `release/scoreboard-<platform>/` with the executable, `public/` (copy of `app/dist`), `LICENSE`,
+  `THIRD_PARTY_LICENSES.txt` and a start script. `THIRD_PARTY_LICENSES.txt` is generated on every run
+  (`getThirdPartyLicenses()`): Node's `LICENSE` (downloaded from GitHub into `build/node-cache/`), the license file of
+  every production dependency of `app/` (transitively, from `node_modules`) and Vite's own license (its modulepreload
+  helper is in the client bundle). A package without a license file gets the MIT template, any other license stops the
+  build. New production dependencies are picked up automatically; code bundled from elsewhere must be added by hand.
+
+[.github/workflows/release.yml](.github/workflows/release.yml) runs `npm run package` on `ubuntu-latest`. A pushed `v*`
+tag creates a GitHub Release with `scoreboard-win-x64.zip` and `scoreboard-linux-x64.tar.gz`; a manual run
+(`workflow_dispatch`) only uploads them as a workflow artifact (30 days).
+
+All server paths come from `resolvePaths()` in [app/server/paths.js](app/server/paths.js) (tested in `paths.test.js`).
+When packaged (`require('node:sea').isSea()`), `dataDir` is the executable's folder (so `db/`, `uploads/` and
+`config.json` sit next to the exe, as the manual describes) and `staticDir` is `public/`. Because of this, the server
+must have **no native dependencies** (that is why images are scaled in the browser and `node:sqlite` is used). `build/`
+and `release/` are git-ignored.
+
+## Architecture
+
+### Communication: WebSocket on port 8080
+
+Every client opens a WebSocket to `ws://<host>:8080` and exchanges JSON messages shaped like
+`{ action, value, time, filename? }`.
+
+- **Who may connect**: `verifyClient` with `isAllowedOrigin()` ([app/server/security.js](app/server/security.js), tested
+  in `security.test.js`). Browsers send the page's `Origin`; it must have the same host name as the WebSocket's `Host`
+  header, port 3000 (Node server) or 4200 (Vite dev server), and that host name must be `localhost`, an IP address or
+  the machine's name (`os.hostname()`, also `.local`). Otherwise any website open on the laptop could control the
+  scoreboard. No `Origin` (non-browser clients) is allowed. A new port or dev setup must be added there.
+- **File names from messages** (uploads and deletes) always go through `uploadFileName()` (security.js) or
+  `path.basename`, never straight into `path.join`: no path traversal out of the upload folders.
+
+- **Write actions** (`ACTIONS.*`, e.g. `HOME.POINTS`): the server persists the value through `writeValue()`, then
+  **broadcasts it to all other clients, not back to the sender** (`sendToWebsockets`).
+- **Read actions** (`READ.*`, e.g. `READ.HOME.POINTS`): the server answers **only the requesting socket**. The reply
+  uses the _stored_ action name (e.g. `HOME.POINTS`, or the last gameclock action), so clients handle replies with the
+  same `switch` as live updates.
+- On `onopen`, each client calls `init()`, which sends one `READ.*` for every piece of state it needs.
+- **Uploads** (`UPLOAD.LOGO`, `UPLOAD.SPONSOR.ADD`, `UPLOAD.BACKGROUND`) send a base64 data URL. The controller scales
+  the image in the browser first (`m.scaleImage` with `m.UPLOAD_IMAGE_SIZE`: logo 256px, sponsor 1000px, background
+  1920px, aspect ratio kept, never enlarged; output format follows the file extension). The server only decodes it and
+  writes it to `<uploadDir>/{logos|sponsors|backgrounds}/`, with spaces in the filename replaced by `_`. `uploadDir` is
+  `data/uploads/` (git-ignored; packaged: `uploads/` next to the exe), also with `--dev`: the Vite dev server proxies
+  `/logos/`, `/sponsors/`, `/backgrounds/` and `/sounds/` to the Node server ([app/vite.config.js](app/vite.config.js)).
+  The upload folders (`UPLOAD_FOLDERS` in main.js) are served and listed (`READ.UPLOAD.AVAILABLE_*`) **only from
+  `uploadDir`**; nothing of them is bundled in `app/client/public`. Every other path is served only from `staticDir`.
+- **Logos**: none is bundled. No logo = `null` (`''` on the wire, like backgrounds) for `CONFIG.HOME_LOGO` and
+  `AWAY.LOGO`; clients read values through `m.normalizeLogo` (also maps old `'null'`). All three screens render logos
+  with [TeamLogo.jsx](app/client/src/components/TeamLogo.jsx) (logo + `image-shadow` copy), which shows the inline
+  basketball SVG `m.BASKETBALL_LOGO_URL` (`m.getLogoSrc`) when there is no logo or the file fails to load. The team
+  settings dialog has a "KEIN LOGO" tile and an × per uploaded logo: `UPLOAD.LOGO.DELETE` (`UPLOAD.LOGO_DELETE`) deletes
+  `<uploadDir>/logos/<basename>` right away; a team using it gets none (`m.logoAfterDelete` in the controller and the
+  dialog; the server clears `config.homeLogo` / the `AWAY.LOGO` row and broadcasts `CONFIG.HOME_LOGO` / `AWAY.LOGO`).
+- **Soundboard**: 6 buttons in the controller, `CONFIG.SOUNDBOARD` (config.json) = array of `{ name, sound }` (`sound` =
+  file name in `<uploadDir>/sounds/` or `null`). Rules and helpers (`normalizeSoundboard`, `soundboardAfterDelete`,
+  `getSoundLabel`, `isSoundFile`, `SOUND_EXTENSIONS`) live in [app/shared/soundboard.js](app/shared/soundboard.js), used
+  by the server (normalize on write and read) and re-exported by `main.js`. `UPLOAD.SOUND` sends the file **unchanged**
+  as a data URL (`m.readFileAsDataUrl`, max `m.MAX_SOUND_FILE_SIZE` = 20 MB); the server only accepts `SOUND_EXTENSIONS`
+  and stores it under its basename. `UPLOAD.SOUND.DELETE` (`UPLOAD.SOUND_DELETE`) deletes the file right away; buttons
+  with that sound keep their name, lose the sound, and the server broadcasts `CONFIG.SOUNDBOARD`. Edited in
+  [SoundboardSettingsDialog.jsx](app/client/src/components/SoundboardSettingsDialog.jsx) (menu
+  `SOUNDBOARD-EINSTELLUNGEN`: name and sound per button; below, the uploaded sounds with preview, delete and upload). No
+  sound is bundled.
+- **Backgrounds**: none is bundled. `UPLOAD.BACKGROUND.DELETE` deletes `<uploadDir>/backgrounds/<basename>`; not
+  broadcast. No background = `''` on the wire (never send `null`: `updateValueInDB` would store `'null'`);
+  `m.getMainStyle` then shows plain dark gray.
+- **`config.json`** (in `dataDir`, git-ignored, created on first change; `loadConfig`/`saveConfig` in
+  [app/server/main.js](app/server/main.js)) holds settings that outlive the daily DB. **All config changes use the
+  `ACTIONS.CONFIG` category** (`CONFIG.*` / `READ.CONFIG.*`), never `SETTINGS.*` (that is game state in the DB). The
+  server handles them generically via `CONFIG_ENTRIES` (action → config key + `normalize`), before
+  `writeValue`/`readValue`: writes are saved and broadcast, reads answer with the `CONFIG.*` name. To add one: action in
+  [app/shared/actions.js](app/shared/actions.js), `DEFAULT_CONFIG`, `CONFIG_ENTRIES`, and the controller's
+  `init()`/`onmessage`/effect.
+  - `CONFIG.DEFAULT_BACKGROUND`: file name or `null` (`''` on the wire = none). `createNewGame()` seeds
+    `DISPLAY.BACKGROUND` from it; `reset()` in the controller uses it; deleting the default background clears it. Set in
+    the dialog with the `STANDARD` checkbox.
+  - `CONFIG.DISPLAY_MIRRORED`: boolean (`true` / `'true'` → true, anything else false), see View.
+  - `CONFIG.DISPLAY_TEXT_COLOR` (text on `/view` and `/stream`, read by `BaseView`),
+    `CONFIG.CONTROLLER_BACKGROUND_COLOR`, `CONFIG.CONTROLLER_TEXT_COLOR`: `'#rrggbb'` (`colorEntry`; invalid values fall
+    back to `DEFAULT_CONFIG`). The controller's effects send them back after reading; `saveConfig` ignores unchanged
+    values, so the file is only written on real changes.
+- **Team settings** (name, logo, color of both teams) are edited in one dialog,
+  [TeamSettingsDialog.jsx](app/client/src/components/TeamSettingsDialog.jsx) (only via the menu `TEAM-EINSTELLUNGEN`;
+  team names and logos in the controller are not clickable). **Home** = `CONFIG.HOME_NAME` / `CONFIG.HOME_LOGO` /
+  `CONFIG.HOME_COLOR` (config.json: every change is the new default; there is no `HOME.NAME` / `HOME.LOGO` in the DB
+  anymore, `BaseView` reads `CONFIG.HOME_LOGO`). **Away** = `AWAY.NAME` / `AWAY.LOGO` / `AWAY.COLOR` (daily DB;
+  `reset()` restores `m.DEFAULT_AWAY_*`). The colors are only a frame around `#home` / `#away` in the controller.
+- **Swapping the teams in the controller**: checkbox `TEAMS IM CONTROLLER TAUSCHEN` in the controller settings =
+  `CONFIG.CONTROLLER_SWAPPED` (config.json, controller signal `controllerSwapped`). Both halves are one component,
+  `TeamPanel(side, team)` in the Controller: `side` ('left' | 'right') fixes the mirrored arrangement, `team` (accessor
+  into `TEAMS`, see `leftTeam` / `rightTeam`) the signals; the panel id follows the team (`#home` / `#away`).
+- `addMissingRows()` in [app/server/main.js](app/server/main.js) inserts rows added in later versions into a DB created
+  earlier the same day (`INSERT OR IGNORE`). Add new DB keys there as well as in `createNewGame()`.
+- `UPLOAD.SPONSOR.PLAY/STOP` are only relayed. `TIME.TIMEOUT.*` is relayed but **not persisted**.
+
+**The action constants** (`ACTIONS`, `READ_ACTIONS`, `GAMETIME_DB_KEY`) live once in
+[app/shared/actions.js](app/shared/actions.js), imported by the server and re-exported by
+[app/client/src/main.js](app/client/src/main.js) (so the client keeps using `m.ACTIONS` etc.).
+[actions.test.js](app/shared/actions.test.js) checks the naming rules (an action is named after its path, every `READ.*`
+answers with an existing write action). When you add or rename an action, change it there and also update:
+
+1. `createNewGame()` (default DB row), `writeValue()` and `readValue()` in [app/server/main.js](app/server/main.js).
+   `readValue()` picks the type conversion (String, Number or boolean).
+2. The `init()` and `onmessage` handlers in Controller and/or
+   [app/client/src/components/BaseView.jsx](app/client/src/components/BaseView.jsx).
+
+### Persistence: SQLite
+
+- The DB file is `data/db/<YYYY-MM-DD>.db` (git-ignored; packaged: `db/` next to the exe), opened with the synchronous
+  `DatabaseSync` from `node:sqlite`. It only binds strings, numbers, `null` and buffers (see `toDBValue`). A **new DB is
+  created every day** with defaults. Restarting on the same day resumes the game state.
+- There is one table, `data(key PRIMARY KEY, value TEXT, action TEXT, time TEXT)`, with one row per state key. For
+  everything except the gameclock, `key === action`. The gameclock is stored under `TIME.GAMECLOCK` (`GAMETIME_DB_KEY`),
+  and `action` holds the last `TIME.GAMECLOCK.SET|START|PAUSE`. On read, a `START` value plus its `time` lets clients
+  work out the remaining time.
+- Always use parameterized queries (`?` placeholders), as `insertIntoDB` and `updateValueInDB` do. `updateValueInDB`
+  stores `String(value)`, so booleans are saved as `'true'`/`'false'`; `readValue()` depends on that format.
+
+### Controller: the source of truth for game logic
+
+[Controller.jsx](app/client/src/controller/Controller.jsx) is a large component (~1300 lines) built on Solid signals.
+
+- Each state signal has a `createEffect(on(signal, ..., { defer: true }))` in `createEffects()` that sends the new value
+  to the server. To change state, **call the setter**. The effect handles syncing, so don't add manual `sendValue` calls
+  next to setters.
+- The **clocks run in the controller** with `setInterval(..., 100)` ticks (`gameClockTick()` / `timeoutClockTick()`).
+  The **rules are pure functions in [app/client/src/clocklogic.js](app/client/src/clocklogic.js)** (`gameClockTick`,
+  `timeoutClockTick`, `getNextPeriodState`, `canStartOvertime`): they get the game state and `gameSettings` and return
+  the new values, the buzzer and what happens at 0 (`CLOCK_END`). The Controller only carries that out (signals, audio,
+  intervals, 3 s delay, dialogs). Change rules in `clocklogic.js` and its tests, not in the Controller. No basketball
+  rules are hard-coded; they come from the `gameSettings` signal (see "Game time settings" below):
+  - end of a period: long buzzer, then (after 3s) the period's `pauseAfter` starts. After the last regular period or an
+    OT the game stops, and if the score is tied a confirm dialog offers `startOvertime()`.
+  - end of a pause (or of PREGAME): `startNextPeriod()` sets the clock to the next period's `duration` and applies
+    `setTol` / `resetFouls`.
+  - `warnBuzzerAt`: short buzzer this long (tenths of a second) before a pause ends; `null` = none. `tolCap`: caps TOL
+    while the period is running.
+  - short buzzer at 10 s of a timeout; mid buzzer at the end of a timeout.
+- Received `TIME.GAMECLOCK.*` (READ reply on load, or a second open controller) only make the **local** clock follow
+  (`START` starts the local interval, `SET`/`PAUSE` stop it) and must **never be sent back** (no `action` on the
+  signal). Re-sending made two open controllers bounce `START` endlessly, so the clock could not be paused.
+- `startOvertime()` (confirm dialog or menu) starts the pause before the next OT. `reset()` restores all defaults except
+  the game time settings.
+- Audio (buzzers, soundboard) only plays on the controller. Buzzers come from `app/client/public/audio/`, soundboard
+  sounds from `/sounds/` (uploads, see "Soundboard"; a second click on a playing button stops it). The buzzer is
+  synthesized by [scripts/generate-buzzer.mjs](scripts/generate-buzzer.mjs)
+  (`npm run generate:buzzer -- --duration <s> --out <file>`; partial table measured from a hall buzzer, no recording, so
+  no third-party license).
+- Spacebar toggles the gameclock (except while focus is in an `<input>`).
+- The controller does **not** show the uploaded background or `CONFIG.DISPLAY_TEXT_COLOR` (those are for `/view` and
+  `/stream`, edited in [DisplaySettingsDialog.jsx](app/client/src/components/DisplaySettingsDialog.jsx), menu
+  `ANZEIGE-EINSTELLUNGEN`). Its own colors are `CONFIG.CONTROLLER_BACKGROUND_COLOR` / `CONFIG.CONTROLLER_TEXT_COLOR`
+  (config.json), edited in [ControllerSettingsDialog.jsx](app/client/src/components/ControllerSettingsDialog.jsx) (menu
+  `CONTROLLER-EINSTELLUNGEN`, also holds `CONFIG.CONTROLLER_SWAPPED`). Borders use `var(--line-color)`. Nothing is kept
+  in `localStorage`.
+- Dialogs are separate components in [app/client/src/components/](app/client/src/components/) (`*Dialog.jsx`).
+
+### View and Stream: passive displays
+
+Both wrap their markup in [BaseView](app/client/src/components/BaseView.jsx), a render-prop component
+(`{({ state, setState, getPosessionArrowStyle }) => ...}`). It owns the WebSocket, the `createStore` state and its own
+local clock intervals. To change behavior shared by both displays, edit `BaseView`. To change layout, edit the
+individual view.
+
+- When a client receives `TIME.GAMECLOCK.START`, it calls `getNewTimerToStart(value, time)` to subtract the time already
+  elapsed since the controller sent the message, then counts down locally. It uses the client clock, so the machines'
+  system clocks must roughly agree.
+- `period === 0` (PREGAME) renders a separate pregame layout (countdown plus sponsors / sponsor of the day).
+- `sponsors.sponsorsPlaying` switches the View to a compact layout with the rotating sponsor carousel
+  ([SponsorImage.jsx](app/client/src/components/SponsorImage.jsx)).
+- **Team sides on the View**: `m.getLeftTeam(controllerSwapped, displayMirrored)` (tested in main.test.js), exposed by
+  BaseView as `leftTeam()` / `rightTeam()`. The View follows the controller (also when it is swapped);
+  `display.mirrored` (`CONFIG.DISPLAY_MIRRORED`, checkbox `ANZEIGE SPIEGELN` in the display settings dialog) turns it
+  the other way round, e.g. TV behind the operator. The Stream does not swap teams. View.jsx keeps its left and right
+  markup blocks and only swaps the data; the block ids follow the team, because BaseView's points animation queries
+  `#home` / `#away`. `getPosessionArrowStyle('left' | 'right')` colors the arrow for `POSESSION_ARROW` (a direction); it
+  depends only on `display.mirrored` (arrows turned), not on `controllerSwapped`.
+
+### Game time settings
+
+[app/client/src/gametime.js](app/client/src/gametime.js) defines the game structure (`GameSettings`: `periodLabel`,
+`pregameClock`, `periods[]`, `overtime`), the presets (`Erwachsene 4x10` = default, `U12 8x5`) and pure helpers
+(`getPeriodConfig`, `getPeriodDisplay`, `getPeriodOptions`, `parseSettings`, ...). Put rule logic there, not in the
+components.
+
+- Edited in [GameSettingsDialog.jsx](app/client/src/components/GameSettingsDialog.jsx) (menu `SPIELZEIT-EINSTELLUNGEN`).
+  Saving asks for confirmation, then applies the settings and calls `resetGame()` (game state only; `reset()` also
+  resets logos and the background; config values such as text colors stay).
+- Synced as a JSON string via `SETTINGS.GAMETIME` and stored in the day's DB. The server stores `null` by default, and
+  clients map `null` to the default preset with `parseSettings()`, so the defaults exist only in `gametime.js`.
+- View and Stream get the settings through `BaseView` (`state.gameSettings`) for the period labels.
+
+### Domain conventions
+
+- **All times are in tenths of a second** (integers). Use the helpers `m.minutes(n)` / `m.seconds(n)` and format with
+  `m.getTimeToDisplay()`.
+- **Period** (never "quarter": a game is not necessarily 4 quarters): `0` = PREGAME, `1…n` = regular periods, `> n` =
+  OT, where `n = gameSettings.periods.length`. Use `getPeriodDisplay(settings, period)` from `gametime.js`.
+  `TIME.IS_PAUSE` says whether the clock is currently a break timer or game time.
+- **TOL** = timeouts left. Fouls `>= 5` = team is in the bonus (shown red).
+- `POSESSION_ARROW` is a **direction** on the court, `'left' | 'right' | ''` from the controller's perspective, not a
+  team: swapping the teams in the controller does not change it. ("Posession" is spelled this way throughout the code;
+  keep it consistent.)
+- Image filenames may carry a cache-busting `?<timestamp>` suffix on the client (`m.refreshFileName`). Strip it with
+  `m.displayFileName` before sending to the server.
+- No default logo or background is bundled: without a logo the basketball SVG is shown (see "Logos"), without a
+  background plain dark gray (see `config.json`).
+
+## Known gotchas
+
+- All clients connect to `ws://${window.location.hostname}:8080`, i.e. the host the page was loaded from. Opening a page
+  from another device requires starting the server with `--host`. Buzzers and sounds play on the device running the
+  Controller.
+- Never write runtime data into `app/dist` or `app/client/public`: `vite build` empties the first and bundles the
+  second. Runtime data belongs in `data/` (`resolvePaths()`).
+- The static file server sends any path without an extension to `index.html` (SPA routing). It does not sanitize paths.
+- `handleMessage` runs inside a `try`/`catch` that logs errors and keeps the server running. The catch does not cover
+  async work, so add a `.catch()` to every new promise (DB reads, `fs` callbacks). Unknown actions throw in `writeValue`
+  before anything is broadcast.
+- When you change the shared UI, check all three screens. The Controller does **not** use `BaseView`, so the same markup
+  can exist in two places.

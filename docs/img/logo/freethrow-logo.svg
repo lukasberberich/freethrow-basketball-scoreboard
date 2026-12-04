@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="486" height="196" viewBox="0 0 243 98">
+  <title>FreeThrow</title>
+  <defs>
+    <radialGradient id="ball" cx="35%" cy="30%" r="75%">
+      <stop offset="0" stop-color="#f59a4a" />
+      <stop offset="1" stop-color="#c4531a" />
+    </radialGradient>
+  </defs>
+
+  <!-- Bildmarke: Ball mit Bewegungslinien (der Ball fliegt nach oben rechts), links mit 10 Rand -->
+  <g transform="translate(-35.8 -12.4)">
+    <!-- Bewegungslinien -->
+    <path d="M58.6 65.1L78.5 55.8M48.3 88.7L82.7 72.6M69.3 97.6L92.9 86.6" fill="none" stroke="#1a1a1a" stroke-width="5" stroke-linecap="round" />
+
+    <!-- Ball (wie BASKETBALL_LOGO_SVG), r = 30 -->
+    <g transform="translate(122.6 54) scale(0.6522) translate(-50 -50)">
+      <circle cx="50" cy="50" r="46" fill="url(#ball)" stroke="#1a1a1a" stroke-width="5" />
+      <g fill="none" stroke="#1a1a1a" stroke-width="5" stroke-linecap="round">
+        <path d="M50 4V96M4 50H96" />
+        <path d="M19 17C35 31 35 69 19 83M81 17C65 31 65 69 81 83" />
+      </g>
+    </g>
+  </g>
+
+  <!-- Name rechts neben dem Ball, zweizeilig, vertikal an der Ballmitte ausgerichtet -->
+  <g
+    font-family="Roboto, 'Helvetica Neue', Arial, sans-serif"
+    font-weight="900"
+    font-size="34"
+    fill="#1a1a1a"
+  >
+    <text x="130.4" y="36.8">Free</text>
+    <text x="130.4" y="70.8">Throw</text>
+  </g>
+</svg>

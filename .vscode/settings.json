@@ -1,0 +1,11 @@
+{
+  "editor.defaultFormatter": "esbenp.prettier-vscode",
+  "editor.foldingImportsByDefault": true,
+  "editor.formatOnSave": true,
+  "extensions.ignoreRecommendations": true,
+  "git.ignoreMissingGitWarning": true,
+  "git.openRepositoryInParentFolders": "always",
+  "workbench.editor.revealIfOpen": true,
+  "css.styleSheets": ["app/client/src/**/*.css"],
+  "remote.localPortHost": "allInterfaces"
+}

@@ -1,0 +1,22 @@
+import { MetaProvider, Title } from '@solidjs/meta';
+import './main.css';
+
+export function App() {
+  return (
+    <MetaProvider>
+      <Title>Scoreboard</Title>
+      <div class="main">
+        <div class="rs-4 cs-12"></div>
+        <a class="rs-4 cs-4" href="/controller">
+          CONTROLLER
+        </a>
+        <a class="rs-4 cs-4" href="/view">
+          VIEW
+        </a>
+        <a class="rs-4 cs-4" href="/stream">
+          STREAM
+        </a>
+      </div>
+    </MetaProvider>
+  );
+}

@@ -1,0 +1,274 @@
+/**
+ * Builds a portable scoreboard folder per platform as a Node "Single Executable Application" (SEA):
+ *
+ *   release/scoreboard-<platform>/
+ *     scoreboard(.exe)          server (main.js + ws + mime-types, bundled with esbuild) inside a Node binary
+ *     public/                   the built client (app/dist)
+ *     Start_Scoreboard.bat|.sh  starts the server with --host and opens controller + view in the browser
+ *     LICENSE                   GPL-3.0 text (must accompany every distributed copy)
+ *     THIRD_PARTY_LICENSES.txt  licenses of Node.js and the npm packages inside the executable and public/
+ *
+ * db/ and uploads/ are created next to the executable on first start.
+ *
+ * Usage: node scripts/package.js [win] [linux]     (default: both)
+ * Run `npm run build --prefix app` first (`npm run package` does both).
+ */
+const fs = require('fs');
+const path = require('path');
+const https = require('https');
+const { execFileSync } = require('child_process');
+
+const root = path.join(__dirname, '..');
+const buildDir = path.join(root, 'build');
+const cacheDir = path.join(buildDir, 'node-cache');
+const releaseDir = path.join(root, 'release');
+const appDir = path.join(root, 'app');
+const clientDist = path.join(appDir, 'dist');
+
+// `node --build-sea` only works with a base binary of exactly the Node version that runs it, so the target binaries
+// use this version too. Requires Node >= 25.5 (`npm run package` uses the `node` npm dependency).
+const nodeVersion = process.version;
+
+const TARGETS = {
+  win: { dir: 'scoreboard-win-x64', exe: 'scoreboard.exe' },
+  linux: { dir: 'scoreboard-linux-x64', exe: 'scoreboard' },
+};
+
+async function main() {
+  const requested = process.argv.slice(2).filter((a) => TARGETS[a]);
+  const targets = requested.length ? requested : Object.keys(TARGETS);
+
+  if (!fs.existsSync(path.join(clientDist, 'index.html'))) {
+    throw new Error('app/dist fehlt. Zuerst `npm run build --prefix app` ausführen.');
+  }
+  fs.mkdirSync(cacheDir, { recursive: true });
+
+  // 1. Bundle the server into a single CommonJS file.
+  const bundle = path.join(buildDir, 'server.js');
+  require('esbuild').buildSync({
+    entryPoints: [path.join(root, 'app', 'server', 'main.js')],
+    bundle: true,
+    platform: 'node',
+    format: 'cjs',
+    target: 'node26',
+    outfile: bundle,
+    // optional native speedups of ws, not installed
+    external: ['bufferutil', 'utf-8-validate'],
+    // the server is ESM, the bundle CommonJS (SEA main); main.js only needs import.meta.dirname when not packaged
+    define: { 'import.meta.dirname': '""' },
+    logLevel: 'warning',
+  });
+
+  // 2. Notices of the third-party code shipped in every target (same Node version and packages for all).
+  const thirdPartyLicenses = path.join(buildDir, 'THIRD_PARTY_LICENSES.txt');
+  fs.writeFileSync(thirdPartyLicenses, await getThirdPartyLicenses());
+
+  // 3. Per target: build the executable from the bundle and a Node binary, copy client files and the licenses, write
+  //    start script.
+  for (const name of targets) {
+    const target = TARGETS[name];
+    const outDir = path.join(releaseDir, target.dir);
+    fs.rmSync(outDir, { recursive: true, force: true });
+    fs.mkdirSync(outDir, { recursive: true });
+
+    // https://nodejs.org/api/single-executable-applications.html
+    const seaConfig = path.join(buildDir, `sea-config-${name}.json`);
+    fs.writeFileSync(
+      seaConfig,
+      JSON.stringify({
+        main: bundle,
+        executable: await getNodeBinary(name),
+        output: path.join(outDir, target.exe),
+        disableExperimentalSEAWarning: true,
+        // the code cache is platform specific; we build for other platforms too
+        useCodeCache: false,
+      }),
+    );
+    execFileSync(process.execPath, ['--build-sea', seaConfig], { stdio: ['ignore', 'ignore', 'inherit'] });
+
+    fs.cpSync(clientDist, path.join(outDir, 'public'), { recursive: true });
+    fs.copyFileSync(path.join(root, 'LICENSE'), path.join(outDir, 'LICENSE'));
+    fs.copyFileSync(thirdPartyLicenses, path.join(outDir, 'THIRD_PARTY_LICENSES.txt'));
+    writeStartScript(name, outDir, target.exe);
+    console.log(`✓ ${path.relative(root, outDir)} (Node ${nodeVersion})`);
+  }
+}
+
+/** Returns the path of a Node binary of `nodeVersion` for the target (downloaded once into build/node-cache). */
+async function getNodeBinary(name) {
+  if (name === 'linux' && process.platform === 'linux' && process.arch === 'x64') {
+    return process.execPath;
+  }
+  if (name === 'win') {
+    const file = path.join(cacheDir, `node-${nodeVersion}-win-x64.exe`);
+    if (!fs.existsSync(file)) {
+      await download(`https://nodejs.org/dist/${nodeVersion}/win-x64/node.exe`, file);
+    }
+    return file;
+  }
+  // Linux binary built on another host: extract bin/node from the official tarball.
+  const archiveName = `node-${nodeVersion}-linux-x64`;
+  const file = path.join(cacheDir, archiveName);
+  if (!fs.existsSync(file)) {
+    const archive = path.join(cacheDir, archiveName + '.tar.xz');
+    await download(`https://nodejs.org/dist/${nodeVersion}/${archiveName}.tar.xz`, archive);
+    execFileSync('tar', ['-xJf', archive, '-C', cacheDir, `${archiveName}/bin/node`]);
+    fs.renameSync(path.join(cacheDir, archiveName, 'bin', 'node'), file);
+  }
+  return file;
+}
+
+/**
+ * Returns the text of THIRD_PARTY_LICENSES.txt: Node.js (inside the executable), every production dependency of app/
+ * (bundled into the server or the client; may list a few that the bundles leave out, e.g. types) and Vite (its
+ * modulepreload helper is part of the client bundle). The fonts keep their own license files in public/fonts/.
+ */
+async function getThirdPartyLicenses() {
+  const nodeLicense = path.join(cacheDir, `node-${nodeVersion}-LICENSE`);
+  if (!fs.existsSync(nodeLicense)) {
+    await download(`https://raw.githubusercontent.com/nodejs/node/${nodeVersion}/LICENSE`, nodeLicense);
+  }
+  const entries = [
+    { title: `Node.js ${nodeVersion}`, url: 'https://nodejs.org', text: fs.readFileSync(nodeLicense, 'utf8') },
+  ];
+  for (const dir of [...getProductionPackageDirs(), path.join(appDir, 'node_modules', 'vite')]) {
+    entries.push(getPackageLicense(dir));
+  }
+
+  const line = '='.repeat(80);
+  return [
+    'Third-party software in this program',
+    '',
+    'The scoreboard itself is licensed under the GNU GPL v3.0 or later (see LICENSE). The executable and public/',
+    'contain the following third-party software, each under its own license. The fonts in public/fonts/ come',
+    'with their license files in their folders.',
+    '',
+    ...entries.flatMap((e) => [line, e.title, e.url, line, '', e.text.trim(), '', '']),
+  ].join('\n');
+}
+
+/** Directories of app/'s production dependencies, transitively, in npm's node_modules layout (nested before hoisted). */
+function getProductionPackageDirs() {
+  const found = new Map();
+  const visit = (fromDir) => {
+    const pkg = JSON.parse(fs.readFileSync(path.join(fromDir, 'package.json'), 'utf8'));
+    for (const name of Object.keys(pkg.dependencies ?? {})) {
+      const dir = [path.join(fromDir, 'node_modules', name), path.join(appDir, 'node_modules', name)].find((d) =>
+        fs.existsSync(path.join(d, 'package.json')),
+      );
+      if (!dir) {
+        throw new Error(`${name} (Abhängigkeit von ${pkg.name}) nicht gefunden. Zuerst \`npm install --prefix app\`.`);
+      }
+      if (!found.has(dir)) {
+        found.set(dir, name);
+        visit(dir);
+      }
+    }
+  };
+  visit(appDir);
+  return [...found.keys()].sort((a, b) => found.get(a).localeCompare(found.get(b)));
+}
+
+/** Title, URL and license text of the npm package in `dir`. Packages without a license file get the MIT template. */
+function getPackageLicense(dir) {
+  const pkg = JSON.parse(fs.readFileSync(path.join(dir, 'package.json'), 'utf8'));
+  const repo = typeof pkg.repository === 'string' ? pkg.repository : pkg.repository?.url;
+  let url = (pkg.homepage || repo || `https://www.npmjs.com/package/${pkg.name}`).replace(/^git\+/, '');
+  if (/^[\w.-]+\/[\w.-]+$/.test(url)) {
+    url = `https://github.com/${url}`; // npm shorthand "user/repo"
+  }
+  const title = `${pkg.name} ${pkg.version} (${pkg.license})`;
+
+  const file = fs.readdirSync(dir).find((f) => /^(licen[cs]e|copying)(\.(md|txt))?$/i.test(f));
+  if (file) {
+    let text = fs.readFileSync(path.join(dir, file), 'utf8');
+    // Vite's file also lists the dependencies bundled into Vite itself; only Vite's own code ends up in the client.
+    if (pkg.name === 'vite') {
+      text = text.split('# Licenses of bundled dependencies')[0];
+    }
+    return { title, url, text };
+  }
+  if (pkg.license !== 'MIT') {
+    throw new Error(`${pkg.name}: keine Lizenzdatei und keine MIT-Lizenz, Lizenztext bitte von Hand ergänzen.`);
+  }
+  const author = typeof pkg.author === 'string' ? pkg.author : pkg.author?.name;
+  return { title, url, text: MIT_TEMPLATE.replace('<copyright holders>', author || `the ${pkg.name} authors`) };
+}
+
+const MIT_TEMPLATE = `MIT License
+
+Copyright (c) <copyright holders>
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.`;
+
+function download(url, file) {
+  console.log('Download ' + url);
+  return new Promise((resolve, reject) => {
+    https
+      .get(url, (res) => {
+        if (res.statusCode !== 200) {
+          return reject(new Error(`${url}: HTTP ${res.statusCode}`));
+        }
+        const tmp = file + '.part';
+        const out = fs.createWriteStream(tmp);
+        res.pipe(out);
+        out.on('finish', () => out.close(() => (fs.renameSync(tmp, file), resolve())));
+        out.on('error', reject);
+      })
+      .on('error', reject);
+  });
+}
+
+function writeStartScript(name, outDir, exe) {
+  if (name === 'win') {
+    fs.writeFileSync(
+      path.join(outDir, 'Start_Scoreboard.bat'),
+      [
+        '@echo off',
+        'cd /d "%~dp0"',
+        `START "Scoreboard" ${exe} --host`,
+        'timeout /t 2 /nobreak >nul',
+        'explorer "http://localhost:3000/controller"',
+        'explorer "http://localhost:3000/view"',
+        '',
+      ].join('\r\n'),
+    );
+  } else {
+    const script = path.join(outDir, 'Start_Scoreboard.sh');
+    fs.writeFileSync(
+      script,
+      [
+        '#!/bin/sh',
+        'cd "$(dirname "$0")"',
+        `./${exe} --host &`,
+        'sleep 2',
+        'xdg-open http://localhost:3000/controller',
+        'xdg-open http://localhost:3000/view',
+        'wait',
+        '',
+      ].join('\n'),
+    );
+    fs.chmodSync(script, 0o755);
+  }
+}
+
+main().catch((error) => {
+  console.error(error.message);
+  process.exit(1);
+});

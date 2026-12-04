@@ -1,0 +1,70 @@
+# Builds the portable scoreboard (scripts/package.js) for Windows and Linux.
+# - Push a version tag (git tag v1.2.0 && git push --tags): creates a GitHub Release with both archives attached.
+# - "Run workflow" in the Actions tab: builds only and keeps the archives as a workflow artifact (test builds).
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write # needed to create the release
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            app/package-lock.json
+
+      # Windows node.exe downloaded by scripts/package.js; its version comes from the `node` dependency.
+      - uses: actions/cache@v4
+        with:
+          path: build/node-cache
+          key: node-binaries-${{ hashFiles('package-lock.json') }}
+
+      - name: Install dependencies
+        run: |
+          npm ci
+          npm ci --prefix app
+
+      # also part of the app build (npm run build), as its own step so a failing test is easy to spot
+      - name: Run tests
+        run: npm test
+
+      - name: Build packages
+        run: npm run package
+
+      - name: Create archives
+        working-directory: release
+        run: |
+          zip -r -q scoreboard-win-x64.zip scoreboard-win-x64
+          # tar keeps the executable bit of the Linux binary and the start script
+          tar -czf scoreboard-linux-x64.tar.gz scoreboard-linux-x64
+          ls -lh
+
+      - name: Upload workflow artifact
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@v4
+        with:
+          name: scoreboard-${{ github.sha }}
+          path: |
+            release/scoreboard-win-x64.zip
+            release/scoreboard-linux-x64.tar.gz
+          retention-days: 30
+
+      - name: Create GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >
+          gh release create "$GITHUB_REF_NAME" release/scoreboard-win-x64.zip release/scoreboard-linux-x64.tar.gz
+          --title "$GITHUB_REF_NAME" --generate-notes
