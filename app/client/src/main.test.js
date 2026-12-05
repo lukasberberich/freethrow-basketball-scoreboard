@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
+  addUploadedFiles,
   BASKETBALL_LOGO_URL,
   displayFileName,
   getColorScheme,
@@ -97,6 +98,24 @@ describe('displayFileName', () => {
   it('strips the cache-busting suffix', () => {
     expect(displayFileName('logos/team.png?1733245200000')).toBe('logos/team.png');
     expect(displayFileName('logos/team.png')).toBe('logos/team.png');
+  });
+});
+
+describe('addUploadedFiles', () => {
+  it('appends all uploaded files in order with a cache-busting suffix', () => {
+    expect(addUploadedFiles(['a.png?1'], ['b.png', 'c.jpg'], 5)).toEqual(['a.png?1', 'b.png?5', 'c.jpg?5']);
+  });
+
+  it('replaces files with the same name instead of listing them twice', () => {
+    expect(addUploadedFiles(['a.png?1', 'b.png', 'c.png?2'], ['b.png', 'a.png'], 7)).toEqual([
+      'c.png?2',
+      'b.png?7',
+      'a.png?7',
+    ]);
+  });
+
+  it('works with an empty list and ignores duplicate uploads', () => {
+    expect(addUploadedFiles([], ['a.png', 'a.png'], 3)).toEqual(['a.png?3']);
   });
 });
 

@@ -344,37 +344,59 @@ export function Controller() {
   }
 
   /**
-   * Scales the selected image in the browser (see m.scaleImage) and sends it to the server, which only stores it.
+   * Scales the selected images in the browser (see m.scaleImage) and sends them one after the other to the server,
+   * which only stores them. `onUploaded(filenames)` gets the names (spaces replaced by `_`, without cache-busting
+   * suffix) of all images that were sent; images that could not be read are reported in one alert.
    */
-  function uploadImage(input, action, setImages, setLoading = (v) => {}) {
-    if (input.files && input.files[0]) {
-      const filename = input.files[0].name.replaceAll(' ', '_');
-      setLoading(true);
-      m.scaleImage(input.files[0], m.UPLOAD_IMAGE_SIZE[action])
-        .then((dataUrl) => {
-          m.sendValue(websocket, { action: action, value: dataUrl, filename });
-          setTimeout(() => {
-            setLoading(false);
-            setImages(filename);
-          }, 1000);
-        })
-        .catch((error) => {
-          console.error(error);
-          setLoading(false);
-          openAlertDialog('BILD KONNTE NICHT GELADEN WERDEN');
-        });
+  async function uploadImages(input, action, onUploaded, setLoading = (v) => {}) {
+    const files = [...(input.files ?? [])];
+    input.value = '';
+    if (files.length === 0) {
+      return;
     }
+    setLoading(true);
+    const uploaded = [];
+    const failed = [];
+    for (const file of files) {
+      const filename = file.name.replaceAll(' ', '_');
+      try {
+        const dataUrl = await m.scaleImage(file, m.UPLOAD_IMAGE_SIZE[action]);
+        m.sendValue(websocket, { action: action, value: dataUrl, filename });
+        uploaded.push(filename);
+      } catch (error) {
+        console.error(error);
+        failed.push(file.name);
+      }
+    }
+    if (failed.length > 0) {
+      openAlertDialog(
+        failed.length === 1 ? 'BILD KONNTE NICHT GELADEN WERDEN' : 'BILDER KONNTEN NICHT GELADEN WERDEN',
+        failed.join(', '),
+      );
+    }
+    if (uploaded.length === 0) {
+      setLoading(false);
+      return;
+    }
+    // give the server time to write the files before the previews load them
+    setTimeout(() => {
+      setLoading(false);
+      onUploaded(uploaded);
+    }, 1000);
   }
 
-  /** `onUploaded(filename)` gets the stored name (with cache-busting suffix), e.g. to select it in the dialog. */
+  /**
+   * `onUploaded(filename)` gets the stored name (with cache-busting suffix) of the last uploaded logo, e.g. to select
+   * it in the dialog.
+   */
   function uploadLogo(input, setLoading, onUploaded = (f) => {}) {
-    uploadImage(
+    uploadImages(
       input,
       m.ACTIONS.UPLOAD.LOGO,
-      (f) => {
-        const refreshed = m.refreshFileName(f);
-        setAvailableLogos([...availableLogos().filter((l) => m.displayFileName(l) !== f), refreshed]);
-        onUploaded(refreshed);
+      (filenames) => {
+        const logos = m.addUploadedFiles(availableLogos(), filenames);
+        setAvailableLogos(logos);
+        onUploaded(logos[logos.length - 1]);
       },
       setLoading,
     );
@@ -390,29 +412,30 @@ export function Controller() {
   }
 
   function uploadSponsor() {
-    uploadImage(
+    uploadImages(
       uploadSponsorInput,
       m.ACTIONS.UPLOAD.SPONSOR.ADD,
-      (f) => setSponsorsList([...sponsorsList().filter((s) => m.displayFileName(s) !== f), m.refreshFileName(f)]),
+      (filenames) => setSponsorsList(m.addUploadedFiles(sponsorsList(), filenames)),
       setSponsorsLoading,
     );
   }
 
   /**
-   * Uploads a background. `onUploaded(filename)` gets the stored name (with cache-busting suffix).
+   * Uploads backgrounds. `onUploaded(filename)` gets the stored name (with cache-busting suffix) of the last one.
    */
   function uploadBackground(input, setLoading, onUploaded = (f) => {}) {
-    uploadImage(
+    uploadImages(
       input,
       m.ACTIONS.UPLOAD.BACKGROUND,
-      (f) => {
-        const refreshed = m.refreshFileName(f);
-        setAvailableBackgrounds([...availableBackgrounds().filter((b) => m.displayFileName(b) !== f), refreshed]);
+      (filenames) => {
+        const backgrounds = m.addUploadedFiles(availableBackgrounds(), filenames);
+        setAvailableBackgrounds(backgrounds);
         // a file with the same name was replaced and is on the displays: reload it
-        if (m.displayFileName(background()) === f) {
-          setBackground(refreshed);
+        const current = m.displayFileName(background());
+        if (filenames.includes(current)) {
+          setBackground(backgrounds.find((b) => m.displayFileName(b) === current));
         }
-        onUploaded(refreshed);
+        onUploaded(backgrounds[backgrounds.length - 1]);
       },
       setLoading,
     );
@@ -1124,6 +1147,7 @@ export function Controller() {
             type="file"
             class="hide"
             accept="image/png, image/jpeg, image/webp"
+            multiple
             ref={uploadSponsorInput}
             onChange={() => uploadSponsor()}
           />

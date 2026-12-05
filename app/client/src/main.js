@@ -295,6 +295,20 @@ export function refreshFileName(f) {
 }
 
 /**
+ * List of uploaded files after an upload: entries with the same name as an uploaded file are replaced, the uploaded
+ * files are appended in upload order, all with a fresh cache-busting suffix (a file with the same name was overwritten).
+ *
+ * @param {string[]} list current file names (may carry a `?<timestamp>` suffix)
+ * @param {string[]} filenames uploaded file names (without suffix)
+ * @param {number} [timestamp] cache-busting suffix
+ * @returns {string[]}
+ */
+export function addUploadedFiles(list, filenames, timestamp = new Date().valueOf()) {
+  const names = new Set(filenames.map(displayFileName));
+  return [...list.filter((f) => !names.has(displayFileName(f))), ...[...names].map((f) => f + '?' + timestamp)];
+}
+
+/**
  *
  * @param {string} id
  * @returns

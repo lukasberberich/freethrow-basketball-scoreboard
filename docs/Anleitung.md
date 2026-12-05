@@ -213,8 +213,8 @@ Bei der Liste der Sponsoren gibt es folgende Möglichkeiten der Interaktion:
   während Pausen und Timeouts aktiviert werden.
 - Stopp-Knopf: Mit dem Stopp-Knopf wird die Anzeige der Liste der Sponsoren gestoppt.
 - Plus-Knopf: Durch das Klicken des Plus-Knopfes öffnet sich der Datei-Explorer, in dem Bilder/Logos der Sponsoren
-  hochgeladen werden können. Dateien mit gleichem Namen werden überschrieben, aber ggf wird noch das alte Bild im
-  Browser angezeigt.
+  hochgeladen werden können. Es können mehrere Bilder auf einmal ausgewählt werden. Dateien mit gleichem Namen werden
+  überschrieben, aber ggf wird noch das alte Bild im Browser angezeigt.
 - Stern-Knopf: Mit diesem Knopf kann der Sponsor als `Sponsor of the Day` ausgewählt werden. Dieser wird auf der Anzeige
   im unteren Bereich während des Spiels dauerhaft dargestellt. Zudem wird der Sponsor of the Day während des PREGAME
   Countdowns auf der Anzeige dargestellt. Ist kein Sponsor of the Day ausgewählt, laufen während des PREGAME Countdowns
@@ -250,10 +250,11 @@ Mit einem Klick auf den Knopf öffnet sich ein Dialog mit je einer Spalte für d
 - **FARBE**: Farbe des Rahmens um die Teamhälfte im Controller, damit die Teams beim Bedienen nicht verwechselt werden.
   Die Farben erscheinen nicht auf der Anzeige.
 - **LOGO**: Mit einem Klick auf ein Logo wird es ausgewählt. Die erste Kachel (Basketball) bedeutet "kein Logo". Mit
-  "LOGO HOCHLADEN" öffnet sich der Datei-Explorer, in dem ein neues Bild ausgewählt werden kann; es erscheint danach in
-  beiden Spalten und ist für dieses Team gleich ausgewählt. Mit dem roten × an einem Logo wird es nach einer Rückfrage
-  sofort gelöscht (nicht erst mit "Übernehmen"); Teams, die es verwenden, haben danach kein Logo mehr. Dateien mit
-  gleichem Namen werden überschrieben, aber ggf wird noch das alte Bild im Browser angezeigt.
+  "LOGO HOCHLADEN" öffnet sich der Datei-Explorer, in dem ein oder mehrere neue Bilder ausgewählt werden können; sie
+  erscheinen danach in beiden Spalten, das zuletzt hochgeladene ist für dieses Team gleich ausgewählt. Mit dem roten ×
+  an einem Logo wird es nach einer Rückfrage sofort gelöscht (nicht erst mit "Übernehmen"); Teams, die es verwenden,
+  haben danach kein Logo mehr. Dateien mit gleichem Namen werden überschrieben, aber ggf wird noch das alte Bild im
+  Browser angezeigt.
 
 Erst mit "Übernehmen" werden die Änderungen gespeichert:
 
@@ -280,9 +281,9 @@ Hintergrund und Text-Farbe zusammen aussehen.
   bleibt über mehrere Tage und auch bei "Reset Game" erhalten.
 - **HINTERGRUND**: Liste aller hochgeladenen Hintergründe. Mit dem Scoreboard wird kein Hintergrund mitgeliefert; ohne
   Hintergrundbild zeigt die Anzeige eine dunkelgraue Fläche ("Kein Hintergrundbild"). Mit einem Klick wird ein
-  Hintergrund ausgewählt. Mit dem Knopf "HINTERGRUND HOCHLADEN" öffnet sich der Datei-Explorer, in dem ein
-  hochzuladendes Bild ausgewählt werden kann. Es erscheint danach in der Liste und ist gleich ausgewählt. Dateien mit
-  gleichem Namen werden überschrieben, aber ggf wird noch das alte Bild im Browser angezeigt.
+  Hintergrund ausgewählt. Mit dem Knopf "HINTERGRUND HOCHLADEN" öffnet sich der Datei-Explorer, in dem ein oder mehrere
+  hochzuladende Bilder ausgewählt werden können. Sie erscheinen danach in der Liste, das zuletzt hochgeladene ist gleich
+  ausgewählt. Dateien mit gleichem Namen werden überschrieben, aber ggf wird noch das alte Bild im Browser angezeigt.
 - **STANDARD**: Mit dem Häkchen neben einem Hintergrund wird dieser zum Standard-Hintergrund. Mit ihm beginnt jeder neue
   Tag, und auf ihn setzt "Reset Game" zurück. Es kann höchstens ein Standard gesetzt sein; ohne Häkchen gibt es keinen.
   Der Standard wird in der Datei `config.json` (neben den Ordnern `db` und `uploads`) gespeichert und bleibt daher auch

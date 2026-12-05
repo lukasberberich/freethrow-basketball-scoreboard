@@ -149,6 +149,7 @@ export function TeamSettingsDialog() {
                   <input
                     type="file"
                     accept="image/png, image/jpeg, image/webp"
+                    multiple
                     ref={(el) => (uploadInputs[team.key] = el)}
                     onChange={() =>
                       uploadLogo(

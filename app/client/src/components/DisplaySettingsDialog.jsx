@@ -178,6 +178,7 @@ export function DisplaySettingsDialog() {
           <input
             type="file"
             accept="image/png, image/jpeg, image/webp"
+            multiple
             ref={uploadInput}
             onChange={() => uploadBackground(uploadInput, setLoading, setSelectedBackground)}
           />
