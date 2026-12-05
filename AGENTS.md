@@ -27,7 +27,7 @@ stays outside.
 | Path                       | Contents                                                                                               |
 | -------------------------- | ------------------------------------------------------------------------------------------------------ |
 | [app/](app/)               | The program: one npm package (`package.json`, `vite.config.js`, `jsconfig.json`) for server and client |
-| [app/server/](app/server/) | Node server (`main.js`, `paths.js`, `security.js`)                                                     |
+| [app/server/](app/server/) | Node server (`main.js`, `paths.js`, `security.js`, `uploads.js`)                                       |
 | [app/shared/](app/shared/) | Code used by server and client: `actions.js` (WebSocket action names), `soundboard.js`                 |
 | [app/client/](app/client/) | Vite root: `index.html`, `src/`, `public/` (bundled assets: buzzers, fonts, icons, favicon)            |
 | `app/dist/`                | Built client (git-ignored, emptied by every `vite build`)                                              |
@@ -157,11 +157,18 @@ Every client opens a WebSocket to `ws://<host>:8080` and exchanges JSON messages
 - **Uploads** (`UPLOAD.LOGO`, `UPLOAD.SPONSOR.ADD`, `UPLOAD.BACKGROUND`) send a base64 data URL. The controller scales
   the image in the browser first (`m.scaleImage` with `m.UPLOAD_IMAGE_SIZE`: logo 256px, sponsor 1000px, background
   1920px, aspect ratio kept, never enlarged; output format follows the file extension). The server only decodes it and
-  writes it to `<uploadDir>/{logos|sponsors|backgrounds}/`, with spaces in the filename replaced by `_`. `uploadDir` is
-  `data/uploads/` (git-ignored; packaged: `uploads/` next to the exe), also with `--dev`: the Vite dev server proxies
-  `/logos/`, `/sponsors/`, `/backgrounds/` and `/sounds/` to the Node server ([app/vite.config.js](app/vite.config.js)).
-  The upload folders (`UPLOAD_FOLDERS` in main.js) are served and listed (`READ.UPLOAD.AVAILABLE_*`) **only from
-  `uploadDir`**; nothing of them is bundled in `app/client/public`. Every other path is served only from `staticDir`.
+  writes it to `<uploadDir>/{logos|sponsors|backgrounds}/`, with spaces in the filename replaced by `_`
+  (`decodeUpload()` in [app/server/uploads.js](app/server/uploads.js), tested in `uploads.test.js`; also for
+  `UPLOAD.SOUND`). Once the file is written, or the upload failed, the server answers **only the uploading socket** with
+  `UPLOAD.RESULT` = `{ upload, filename, ok }` (`filename` as the client sent it); `UPLOAD.SPONSOR.ADD` is broadcast to
+  the others only after the write. The controller uploads several selected files one after the other and waits for each
+  answer (`createUploadTracker()` in [app/client/src/uploads.js](app/client/src/uploads.js): no answer within
+  `UPLOAD_TIMEOUT` = 30 s counts as failed); the loading animation runs until then, failures are shown in one alert.
+  `uploadDir` is `data/uploads/` (git-ignored; packaged: `uploads/` next to the exe), also with `--dev`: the Vite dev
+  server proxies `/logos/`, `/sponsors/`, `/backgrounds/` and `/sounds/` to the Node server
+  ([app/vite.config.js](app/vite.config.js)). The upload folders (`UPLOAD_FOLDERS` in main.js) are served and listed
+  (`READ.UPLOAD.AVAILABLE_*`) **only from `uploadDir`**; nothing of them is bundled in `app/client/public`. Every other
+  path is served only from `staticDir`.
 - **Logos**: none is bundled. No logo = `null` (`''` on the wire, like backgrounds) for `CONFIG.HOME_LOGO` and
   `AWAY.LOGO`; clients read values through `m.normalizeLogo` (also maps old `'null'`). All three screens render logos
   with [TeamLogo.jsx](app/client/src/components/TeamLogo.jsx) (logo + `image-shadow` copy), which shows the inline

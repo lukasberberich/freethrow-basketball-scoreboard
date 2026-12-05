@@ -17,11 +17,14 @@ import { LoadingSpinner } from '../components/LoadingSpinner';
 import { NonFocusableButton } from '../components/NonFocusableButton';
 import { TeamLogo } from '../components/TeamLogo';
 import ReconnectingWebSocket from 'reconnecting-websocket';
+import { createUploadTracker } from '../uploads';
 
 export function Controller() {
   // absichtlich auf localhost, da nur auf ausführendem Laptop Zugriff sein soll
   const webSocketServerUrl = `ws://${window.location.hostname}:8080`;
   var websocket = new ReconnectingWebSocket(webSocketServerUrl);
+  // waits for the server's answer to each upload (UPLOAD.RESULT)
+  const uploadTracker = createUploadTracker();
 
   let main, gameClockDisplay, timeoutClockDisplay, startStopTimer, uploadLogoInput, uploadSponsorInput;
 
@@ -149,6 +152,9 @@ export function Controller() {
     var { action, value, time } = JSON.parse(event.data);
 
     switch (action) {
+      case m.ACTIONS.UPLOAD.RESULT:
+        uploadTracker.handleResult(value);
+        break;
       case m.ACTIONS.CONFIG.HOME_NAME:
         setHomeName(value || m.DEFAULT_HOME_NAME);
         break;
@@ -344,9 +350,21 @@ export function Controller() {
   }
 
   /**
-   * Scales the selected images in the browser (see m.scaleImage) and sends them one after the other to the server,
-   * which only stores them. `onUploaded(filenames)` gets the names (spaces replaced by `_`, without cache-busting
-   * suffix) of all images that were sent; images that could not be read are reported in one alert.
+   * Sends a file and waits for the server's UPLOAD.RESULT (server/uploads.js).
+   *
+   * @returns {Promise<boolean>} true once the server stored it; false if it failed or did not answer in time
+   */
+  function sendUpload(action, filename, dataUrl) {
+    const stored = uploadTracker.wait(action, filename);
+    m.sendValue(websocket, { action, value: dataUrl, filename });
+    return stored;
+  }
+
+  /**
+   * Scales the selected images in the browser (see m.scaleImage) and uploads them one after the other, each after the
+   * server stored the previous one; the loading animation runs until the last answer. `onUploaded(filename)` is called
+   * for every stored image (name with spaces replaced by `_`, without cache-busting suffix). Images that could not be
+   * read or stored are reported together in one alert at the end.
    */
   async function uploadImages(input, action, onUploaded, setLoading = (v) => {}) {
     const files = [...(input.files ?? [])];
@@ -355,46 +373,40 @@ export function Controller() {
       return;
     }
     setLoading(true);
-    const uploaded = [];
     const failed = [];
     for (const file of files) {
       const filename = file.name.replaceAll(' ', '_');
+      let stored = false;
       try {
-        const dataUrl = await m.scaleImage(file, m.UPLOAD_IMAGE_SIZE[action]);
-        m.sendValue(websocket, { action: action, value: dataUrl, filename });
-        uploaded.push(filename);
+        stored = await sendUpload(action, filename, await m.scaleImage(file, m.UPLOAD_IMAGE_SIZE[action]));
       } catch (error) {
         console.error(error);
+      }
+      if (stored) {
+        onUploaded(filename);
+      } else {
         failed.push(file.name);
       }
     }
+    setLoading(false);
     if (failed.length > 0) {
       openAlertDialog(
-        failed.length === 1 ? 'BILD KONNTE NICHT GELADEN WERDEN' : 'BILDER KONNTEN NICHT GELADEN WERDEN',
+        failed.length === 1 ? 'BILD KONNTE NICHT HOCHGELADEN WERDEN' : 'BILDER KONNTEN NICHT HOCHGELADEN WERDEN',
         failed.join(', '),
       );
     }
-    if (uploaded.length === 0) {
-      setLoading(false);
-      return;
-    }
-    // give the server time to write the files before the previews load them
-    setTimeout(() => {
-      setLoading(false);
-      onUploaded(uploaded);
-    }, 1000);
   }
 
   /**
-   * `onUploaded(filename)` gets the stored name (with cache-busting suffix) of the last uploaded logo, e.g. to select
-   * it in the dialog.
+   * `onUploaded(filename)` gets the stored name (with cache-busting suffix) of every uploaded logo, e.g. to select it in
+   * the dialog (the last one stays selected).
    */
   function uploadLogo(input, setLoading, onUploaded = (f) => {}) {
     uploadImages(
       input,
       m.ACTIONS.UPLOAD.LOGO,
-      (filenames) => {
-        const logos = m.addUploadedFiles(availableLogos(), filenames);
+      (filename) => {
+        const logos = m.addUploadedFiles(availableLogos(), [filename]);
         setAvailableLogos(logos);
         onUploaded(logos[logos.length - 1]);
       },
@@ -415,27 +427,28 @@ export function Controller() {
     uploadImages(
       uploadSponsorInput,
       m.ACTIONS.UPLOAD.SPONSOR.ADD,
-      (filenames) => setSponsorsList(m.addUploadedFiles(sponsorsList(), filenames)),
+      (filename) => setSponsorsList(m.addUploadedFiles(sponsorsList(), [filename])),
       setSponsorsLoading,
     );
   }
 
   /**
-   * Uploads backgrounds. `onUploaded(filename)` gets the stored name (with cache-busting suffix) of the last one.
+   * Uploads backgrounds. `onUploaded(filename)` gets the stored name (with cache-busting suffix) of every uploaded
+   * background (the last one stays selected).
    */
   function uploadBackground(input, setLoading, onUploaded = (f) => {}) {
     uploadImages(
       input,
       m.ACTIONS.UPLOAD.BACKGROUND,
-      (filenames) => {
-        const backgrounds = m.addUploadedFiles(availableBackgrounds(), filenames);
+      (filename) => {
+        const backgrounds = m.addUploadedFiles(availableBackgrounds(), [filename]);
+        const refreshed = backgrounds[backgrounds.length - 1];
         setAvailableBackgrounds(backgrounds);
         // a file with the same name was replaced and is on the displays: reload it
-        const current = m.displayFileName(background());
-        if (filenames.includes(current)) {
-          setBackground(backgrounds.find((b) => m.displayFileName(b) === current));
+        if (m.displayFileName(background()) === filename) {
+          setBackground(refreshed);
         }
-        onUploaded(backgrounds[backgrounds.length - 1]);
+        onUploaded(refreshed);
       },
       setLoading,
     );
@@ -478,25 +491,27 @@ export function Controller() {
     }
     setLoading(true);
     m.readFileAsDataUrl(file)
-      .then((dataUrl) => {
-        m.sendValue(websocket, { action: m.ACTIONS.UPLOAD.SOUND, value: dataUrl, filename });
-        setTimeout(() => {
-          setLoading(false);
-          setAvailableSounds([...availableSounds().filter((s) => s !== filename), filename].sort());
-          // a file with the same name was replaced: load it again on the next click
-          soundboard().forEach((slot, i) => {
-            if (slot.sound === filename) {
-              stopSound(i);
-              soundboardAudios[i] = null;
-            }
-          });
-          onUploaded(filename);
-        }, 1000);
+      .then((dataUrl) => sendUpload(m.ACTIONS.UPLOAD.SOUND, filename, dataUrl))
+      .then((stored) => {
+        setLoading(false);
+        if (!stored) {
+          openAlertDialog('SOUND KONNTE NICHT HOCHGELADEN WERDEN', file.name);
+          return;
+        }
+        setAvailableSounds([...availableSounds().filter((s) => s !== filename), filename].sort());
+        // a file with the same name was replaced: load it again on the next click
+        soundboard().forEach((slot, i) => {
+          if (slot.sound === filename) {
+            stopSound(i);
+            soundboardAudios[i] = null;
+          }
+        });
+        onUploaded(filename);
       })
       .catch((error) => {
         console.error(error);
         setLoading(false);
-        openAlertDialog('SOUND KONNTE NICHT GELADEN WERDEN');
+        openAlertDialog('SOUND KONNTE NICHT HOCHGELADEN WERDEN', file.name);
       });
   }
 

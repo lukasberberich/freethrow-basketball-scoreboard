@@ -1,0 +1,58 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createUploadTracker, UPLOAD_TIMEOUT } from './uploads.js';
+
+describe('createUploadTracker', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('resolves with the server answer for the matching action and file name', async () => {
+    const tracker = createUploadTracker();
+    const logo = tracker.wait('UPLOAD.LOGO', 'a.png');
+    const sponsor = tracker.wait('UPLOAD.SPONSOR.ADD', 'a.png');
+    tracker.handleResult({ upload: 'UPLOAD.SPONSOR.ADD', filename: 'a.png', ok: false });
+    tracker.handleResult({ upload: 'UPLOAD.LOGO', filename: 'a.png', ok: true });
+    await expect(logo).resolves.toBe(true);
+    await expect(sponsor).resolves.toBe(false);
+  });
+
+  it('ignores answers nobody waits for', async () => {
+    const tracker = createUploadTracker();
+    const upload = tracker.wait('UPLOAD.LOGO', 'a.png');
+    tracker.handleResult({ upload: 'UPLOAD.LOGO', filename: 'b.png', ok: true });
+    tracker.handleResult(undefined);
+    tracker.handleResult({ upload: 'UPLOAD.LOGO', filename: 'a.png', ok: true });
+    await expect(upload).resolves.toBe(true);
+  });
+
+  it('counts a missing answer as failed after the timeout', async () => {
+    const tracker = createUploadTracker();
+    const upload = tracker.wait('UPLOAD.BACKGROUND', 'halle.jpg');
+    vi.advanceTimersByTime(UPLOAD_TIMEOUT - 1);
+    tracker.handleResult({ upload: 'UPLOAD.LOGO', filename: 'halle.jpg', ok: true });
+    vi.advanceTimersByTime(1);
+    await expect(upload).resolves.toBe(false);
+    // a late answer changes nothing
+    tracker.handleResult({ upload: 'UPLOAD.BACKGROUND', filename: 'halle.jpg', ok: true });
+  });
+
+  it('only counts ok === true as stored', async () => {
+    const tracker = createUploadTracker();
+    const upload = tracker.wait('UPLOAD.SOUND', 'horn.mp3');
+    tracker.handleResult({ upload: 'UPLOAD.SOUND', filename: 'horn.mp3', ok: 'true' });
+    await expect(upload).resolves.toBe(false);
+  });
+
+  it('fails an older upload of the same file when it is uploaded again', async () => {
+    const tracker = createUploadTracker(1000);
+    const first = tracker.wait('UPLOAD.LOGO', 'a.png');
+    const second = tracker.wait('UPLOAD.LOGO', 'a.png');
+    await expect(first).resolves.toBe(false);
+    tracker.handleResult({ upload: 'UPLOAD.LOGO', filename: 'a.png', ok: true });
+    await expect(second).resolves.toBe(true);
+  });
+});

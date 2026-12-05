@@ -9,6 +9,7 @@ import { WebSocketServer, WebSocket } from 'ws';
 import { ACTIONS, READ_ACTIONS, GAMETIME_DB_KEY } from '../shared/actions.js';
 import { resolvePaths } from './paths.js';
 import { isAllowedOrigin, uploadFileName } from './security.js';
+import { decodeUpload, isUploadAction, uploadResult } from './uploads.js';
 import { emptySoundboard, isSoundFile, normalizeSoundboard, soundboardAfterDelete } from '../shared/soundboard.js';
 
 // ISDEVMODE
@@ -271,30 +272,8 @@ function handleMessage(ws, message) {
     console.log('IN: ', object);
   }
 
-  if (
-    object.action === ACTIONS.UPLOAD.LOGO ||
-    object.action === ACTIONS.UPLOAD.SPONSOR.ADD ||
-    object.action === ACTIONS.UPLOAD.BACKGROUND
-  ) {
-    // no path traversal out of the upload folder (security.js)
-    const filename = uploadFileName(object.filename);
-    if (!filename) {
-      throw new Error('Invalid file name ' + object.filename);
-    }
-    writeBase64ImageToFS(path.join(uploadDir, getFolder(object.action), filename), object.value);
-    if (object.action === ACTIONS.UPLOAD.SPONSOR.ADD) {
-      sendToWebsockets(ws, { action: object.action, time: object.time, filename });
-    }
-    return;
-  }
-
-  if (object.action === ACTIONS.UPLOAD.SOUND) {
-    // basename: no path traversal out of the sounds folder; only audio files (shared/soundboard.js)
-    const filename = path.basename(String(object.filename ?? '')).replaceAll(' ', '_');
-    if (!isSoundFile(filename)) {
-      throw new Error('Unsupported sound file ' + filename);
-    }
-    writeBase64SoundToFS(path.join(soundDir, filename), object.value);
+  if (isUploadAction(object.action)) {
+    handleUpload(ws, object);
     return;
   }
 
@@ -539,35 +518,47 @@ function updateValueInDB(key, value, action, time) {
   }
 }
 
-/** The controller already scales the image in the browser (m.scaleImage in client/src/main.js); just store it. */
-function writeBase64ImageToFS(filepath, base64String) {
-  const matches = /^data:image\/(png|jpg|jpeg|webp);base64,(.*)$/s.exec(base64String);
-  if (!matches) {
-    throw new Error('Unsupported image format for ' + filepath);
-  }
-  fs.mkdirSync(path.dirname(filepath), { recursive: true });
-  fs.writeFile(filepath, Buffer.from(matches[2], 'base64'), (error) => {
-    if (error) {
-      console.error('Fehler beim Speichern von ' + filepath + ':', error.message);
-    }
-  });
-}
-
 /**
- * Stores an uploaded sound as it is (no conversion). The data URL's MIME type is not checked (browsers send '' or
- * application/octet-stream for some audio files); the caller checks the file extension instead.
+ * Stores an uploaded logo, sponsor, background or sound (checked and decoded in uploads.js) and answers the uploading
+ * client with UPLOAD.RESULT once the file is written or the upload failed, so the controller shows its loading animation
+ * exactly that long. A new sponsor is announced to the other clients only after it is written, so the displays never
+ * load a missing file.
  */
-function writeBase64SoundToFS(filepath, base64String) {
-  const matches = /^data:[^,;]*;base64,(.*)$/s.exec(String(base64String ?? ''));
-  if (!matches) {
-    throw new Error('Unsupported sound data for ' + filepath);
-  }
-  fs.mkdirSync(path.dirname(filepath), { recursive: true });
-  fs.writeFile(filepath, Buffer.from(matches[1], 'base64'), (error) => {
+function handleUpload(ws, object) {
+  const reply = (error) => {
     if (error) {
-      console.error('Fehler beim Speichern von ' + filepath + ':', error.message);
+      console.error('Fehler beim Hochladen von ' + object.filename + ':', error.message ?? error);
     }
-  });
+    const result = uploadResult(object, error);
+    if (isDevMode) {
+      console.log('OUT: ', result);
+    }
+    if (ws.readyState === WebSocket.OPEN) {
+      ws.send(JSON.stringify(result));
+    }
+  };
+
+  let upload;
+  try {
+    upload = decodeUpload(object);
+  } catch (error) {
+    reply(error);
+    return;
+  }
+  const filepath = path.join(uploadDir, upload.folder, upload.filename);
+  fs.promises
+    .mkdir(path.dirname(filepath), { recursive: true })
+    .then(() => fs.promises.writeFile(filepath, upload.data))
+    .then(
+      () => {
+        reply();
+        if (object.action === ACTIONS.UPLOAD.SPONSOR.ADD) {
+          sendToWebsockets(ws, { action: object.action, time: object.time, filename: upload.filename });
+        }
+      },
+      (error) => reply(error),
+    )
+    .catch((error) => console.error('Fehler nach dem Hochladen von ' + object.filename + ':', error));
 }
 
 function removeFromFS(filepath) {

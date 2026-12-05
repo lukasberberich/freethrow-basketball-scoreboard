@@ -18,6 +18,8 @@ export const ACTIONS = {
     // soundboard sounds (uploads/sounds/), see shared/soundboard.js
     SOUND: 'UPLOAD.SOUND',
     SOUND_DELETE: 'UPLOAD.SOUND.DELETE',
+    // server -> uploading client only: { upload: action, filename, ok } once the file is stored (server/uploads.js)
+    RESULT: 'UPLOAD.RESULT',
   },
   // home name, logo and color: persistent defaults in config.json (CONFIG.HOME_*)
   HOME: {
