@@ -158,9 +158,11 @@ Every client opens a WebSocket to `ws://<host>:8080` and exchanges JSON messages
   same `switch` as live updates.
 - On `onopen`, each client calls `init()`, which sends one `READ.*` for every piece of state it needs.
 - **Uploads** (`UPLOAD.LOGO`, `UPLOAD.SPONSOR.ADD`, `UPLOAD.BACKGROUND`) send a base64 data URL. The controller scales
-  the image in the browser first (`m.scaleImage` with `m.UPLOAD_IMAGE_SIZE`: logo 256px, sponsor 1000px, background
-  1920px, aspect ratio kept, never enlarged; output format follows the file extension). The server only decodes it and
-  writes it to `<uploadDir>/{logos|sponsors|backgrounds}/` under its `safeFileName()` (`decodeUpload()` in
+  the image in the browser first (`scaleImage` with `UPLOAD_IMAGE_SIZE` in
+  [app/client/src/images.js](app/client/src/images.js): logo 256px, sponsor 1000px, background 1920px, aspect ratio
+  kept, never enlarged; png/jpg/webp keep their format, gif/bmp/avif/svg become PNG; SVG is always rasterized, never
+  stored as is, since a script in it would run on the scoreboard's origin). The server only decodes it and writes it to
+  `<uploadDir>/{logos|sponsors|backgrounds}/` under its `safeFileName()` (`decodeUpload()` in
   [app/server/uploads.js](app/server/uploads.js), tested in `uploads.test.js`; also for `UPLOAD.SOUND`). Once the file
   is written, or the upload failed, the server answers **only the uploading socket** with `UPLOAD.RESULT` =
   `{ upload, filename, ok }` (`filename` as the client sent it); `UPLOAD.SPONSOR.ADD` is broadcast to the others only
@@ -183,12 +185,12 @@ Every client opens a WebSocket to `ws://<host>:8080` and exchanges JSON messages
   file name in `<uploadDir>/sounds/` or `null`). Rules and helpers (`normalizeSoundboard`, `soundboardAfterDelete`,
   `getSoundLabel`, `isSoundFile`, `SOUND_EXTENSIONS`) live in [app/shared/soundboard.js](app/shared/soundboard.js), used
   by the server (normalize on write and read) and re-exported by `main.js`. `UPLOAD.SOUND` sends the file **unchanged**
-  as a data URL (`m.readFileAsDataUrl`, max `m.MAX_SOUND_FILE_SIZE` = 20 MB); the server only accepts `SOUND_EXTENSIONS`
-  and stores it under its `safeFileName()`. `UPLOAD.SOUND.DELETE` (`UPLOAD.SOUND_DELETE`) deletes the file right away;
-  buttons with that sound keep their name, lose the sound, and the server broadcasts `CONFIG.SOUNDBOARD`. Edited in
-  [SoundboardSettingsDialog.jsx](app/client/src/components/SoundboardSettingsDialog.jsx) (menu
-  `SOUNDBOARD-EINSTELLUNGEN`: name and sound per button; below, the uploaded sounds with preview, delete and upload). No
-  sound is bundled.
+  as a data URL (`readFileAsDataUrl`, max `MAX_SOUND_FILE_SIZE` = 20 MB, both in `uploads.js`); the server only accepts
+  `SOUND_EXTENSIONS` and stores it under its `safeFileName()`. `UPLOAD.SOUND.DELETE` (`UPLOAD.SOUND_DELETE`) deletes the
+  file right away; buttons with that sound keep their name, lose the sound, and the server broadcasts
+  `CONFIG.SOUNDBOARD`. Edited in [SoundboardSettingsDialog.jsx](app/client/src/components/SoundboardSettingsDialog.jsx)
+  (menu `SOUNDBOARD-EINSTELLUNGEN`: name and sound per button; below, the uploaded sounds with preview, delete and
+  upload). No sound is bundled.
 - **Backgrounds**: none is bundled. `UPLOAD.BACKGROUND.DELETE` deletes `<uploadDir>/backgrounds/<safeFileName>`; not
   broadcast. No background = `''` on the wire (never send `null`: `updateValueInDB` would store `'null'`);
   `m.getMainStyle` then shows plain dark gray.

@@ -1,5 +1,3 @@
-import { ACTIONS } from '../../shared/actions.js';
-
 // action names live in shared/ (also used by the server); re-exported so the client keeps using m.ACTIONS etc.
 export { ACTIONS, READ_ACTIONS, GAMETIME_DB_KEY } from '../../shared/actions.js';
 // soundboard helpers (also used by the server)
@@ -27,59 +25,6 @@ export function readValue(ws, action) {
 export function sendValue(ws, object) {
   object.time = getISOTime();
   ws.send(JSON.stringify(object));
-}
-
-/** Maximum width/height in px of uploaded images, per upload action. */
-export const UPLOAD_IMAGE_SIZE = {
-  [ACTIONS.UPLOAD.LOGO]: 256,
-  [ACTIONS.UPLOAD.SPONSOR.ADD]: 1000,
-  [ACTIONS.UPLOAD.BACKGROUND]: 1920,
-};
-
-/**
- * Scales an image so that it fits into maxSize x maxSize (aspect ratio kept, never enlarged) and returns it as a data
- * URL. The output format follows the file extension (png / jpg / jpeg / webp), because the server saves the file under
- * its original name.
- *
- * @param {File} file
- * @param {number} maxSize
- * @returns {Promise<string>}
- */
-export async function scaleImage(file, maxSize) {
-  const extension = file.name.split('.').pop().toLowerCase();
-  const type = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp' }[extension];
-  if (!type) {
-    throw new Error('Unsupported image type: ' + file.name);
-  }
-
-  const bitmap = await createImageBitmap(file);
-  const scale = Math.min(1, maxSize / Math.max(bitmap.width, bitmap.height));
-  const canvas = document.createElement('canvas');
-  canvas.width = Math.round(bitmap.width * scale);
-  canvas.height = Math.round(bitmap.height * scale);
-  const context = canvas.getContext('2d');
-  context.imageSmoothingQuality = 'high';
-  context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-  bitmap.close();
-  return canvas.toDataURL(type, 0.9);
-}
-
-/** Largest sound file (bytes) the controller uploads; sent as base64 over the WebSocket. */
-export const MAX_SOUND_FILE_SIZE = 20 * 1024 * 1024;
-
-/**
- * Reads a file unchanged as a data URL (sounds are not converted, unlike images, see scaleImage).
- *
- * @param {File} file
- * @returns {Promise<string>}
- */
-export function readFileAsDataUrl(file) {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(reader.result);
-    reader.onerror = () => reject(reader.error);
-    reader.readAsDataURL(file);
-  });
 }
 
 /**
@@ -293,20 +238,6 @@ export function displayFileName(f) {
 
 export function refreshFileName(f) {
   return f.split('?')[0] + '?' + new Date().valueOf();
-}
-
-/**
- * List of uploaded files after an upload: entries with the same name as an uploaded file are replaced, the uploaded
- * files are appended in upload order, all with a fresh cache-busting suffix (a file with the same name was overwritten).
- *
- * @param {string[]} list current file names (may carry a `?<timestamp>` suffix)
- * @param {string[]} filenames uploaded file names (without suffix)
- * @param {number} [timestamp] cache-busting suffix
- * @returns {string[]}
- */
-export function addUploadedFiles(list, filenames, timestamp = new Date().valueOf()) {
-  const names = new Set(filenames.map(displayFileName));
-  return [...list.filter((f) => !names.has(displayFileName(f))), ...[...names].map((f) => f + '?' + timestamp)];
 }
 
 /**

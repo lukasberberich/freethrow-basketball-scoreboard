@@ -63,6 +63,11 @@ Hochgeladene Dateien werden unter einem vereinfachten Namen gespeichert: Umlaute
 Leerzeichen und Sonderzeichen werden zu `_` (aus `Bäckerei Müller #1.png` wird `Baeckerei_Mueller_1.png`). Ein Name ohne
 lateinische Buchstaben oder Ziffern (z. B. nur chinesische Zeichen) wird abgelehnt; dann die Datei vorher umbenennen.
 
+Als Bilder (Logos, Sponsoren, Hintergründe) werden PNG, JPG, WebP, GIF, BMP, AVIF und SVG angenommen. Sie werden beim
+Hochladen auf eine passende Größe verkleinert; GIF, BMP, AVIF und SVG werden dabei in PNG umgewandelt (aus `logo.svg`
+wird `logo.png`, von animierten GIFs bleibt das erste Bild). HEIC-Fotos vom iPhone gehen nicht, sie müssen vorher z. B.
+als JPG exportiert werden.
+
 Hinweis: Windows zeigt beim ersten Start evtl. eine SmartScreen-Warnung ("Unbekannter Herausgeber"), weil das Programm
 nicht signiert ist: _Weitere Informationen_ → _Trotzdem ausführen_.
 

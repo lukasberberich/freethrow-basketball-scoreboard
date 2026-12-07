@@ -1,5 +1,6 @@
 import { createEffect, createSignal, For, on, Show } from 'solid-js';
 import * as m from '../main';
+import { UPLOAD_IMAGE_ACCEPT } from '../images';
 import { LoadingSpinner } from './LoadingSpinner';
 import { DANGER_DIALOG_STYLE, openConfirmDialog } from './ConfirmDialog';
 
@@ -177,7 +178,7 @@ export function DisplaySettingsDialog() {
           </button>
           <input
             type="file"
-            accept="image/png, image/jpeg, image/webp"
+            accept={UPLOAD_IMAGE_ACCEPT}
             multiple
             ref={uploadInput}
             onChange={() => uploadBackground(uploadInput, setLoading, setSelectedBackground)}

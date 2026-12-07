@@ -17,7 +17,8 @@ import { LoadingSpinner } from '../components/LoadingSpinner';
 import { NonFocusableButton } from '../components/NonFocusableButton';
 import { TeamLogo } from '../components/TeamLogo';
 import ReconnectingWebSocket from 'reconnecting-websocket';
-import { createUploadTracker } from '../uploads';
+import { scaleImage, UPLOAD_IMAGE_ACCEPT, UPLOAD_IMAGE_SIZE } from '../images';
+import { addUploadedFiles, createUploadTracker, MAX_SOUND_FILE_SIZE, readFileAsDataUrl } from '../uploads';
 
 export function Controller() {
   // absichtlich auf localhost, da nur auf ausführendem Laptop Zugriff sein soll
@@ -361,10 +362,10 @@ export function Controller() {
   }
 
   /**
-   * Scales the selected images in the browser (see m.scaleImage) and uploads them one after the other, each after the
-   * server stored the previous one; the loading animation runs until the last answer. `onUploaded(filename)` is called
-   * for every stored image (name from m.safeFileName, without cache-busting suffix). Images that could not be
-   * read or stored are reported together in one alert at the end.
+   * Scales and converts the selected images in the browser (see scaleImage) and uploads them one after the other,
+   * each after the server stored the previous one; the loading animation runs until the last answer.
+   * `onUploaded(filename)` is called for every stored image (stored name, e.g. `logo.svg` → `logo.png`, without
+   * cache-busting suffix). Images that could not be read or stored are reported together in one alert at the end.
    */
   async function uploadImages(input, action, onUploaded, setLoading = (v) => {}) {
     const files = [...(input.files ?? [])];
@@ -375,15 +376,15 @@ export function Controller() {
     setLoading(true);
     const failed = [];
     for (const file of files) {
-      const filename = m.safeFileName(file.name);
-      let stored = false;
+      let stored = null;
       try {
-        stored = await sendUpload(action, filename, await m.scaleImage(file, m.UPLOAD_IMAGE_SIZE[action]));
+        const { dataUrl, filename } = await scaleImage(file, UPLOAD_IMAGE_SIZE[action]);
+        stored = (await sendUpload(action, filename, dataUrl)) ? filename : null;
       } catch (error) {
         console.error(error);
       }
       if (stored) {
-        onUploaded(filename);
+        onUploaded(stored);
       } else {
         failed.push(file.name);
       }
@@ -406,7 +407,7 @@ export function Controller() {
       input,
       m.ACTIONS.UPLOAD.LOGO,
       (filename) => {
-        const logos = m.addUploadedFiles(availableLogos(), [filename]);
+        const logos = addUploadedFiles(availableLogos(), [filename]);
         setAvailableLogos(logos);
         onUploaded(logos[logos.length - 1]);
       },
@@ -427,7 +428,7 @@ export function Controller() {
     uploadImages(
       uploadSponsorInput,
       m.ACTIONS.UPLOAD.SPONSOR.ADD,
-      (filename) => setSponsorsList(m.addUploadedFiles(sponsorsList(), [filename])),
+      (filename) => setSponsorsList(addUploadedFiles(sponsorsList(), [filename])),
       setSponsorsLoading,
     );
   }
@@ -441,7 +442,7 @@ export function Controller() {
       input,
       m.ACTIONS.UPLOAD.BACKGROUND,
       (filename) => {
-        const backgrounds = m.addUploadedFiles(availableBackgrounds(), [filename]);
+        const backgrounds = addUploadedFiles(availableBackgrounds(), [filename]);
         const refreshed = backgrounds[backgrounds.length - 1];
         setAvailableBackgrounds(backgrounds);
         // a file with the same name was replaced and is on the displays: reload it
@@ -485,12 +486,12 @@ export function Controller() {
       openAlertDialog('DATEITYP NICHT UNTERSTÜTZT', 'Erlaubt: ' + m.SOUND_EXTENSIONS.join(', '));
       return;
     }
-    if (file.size > m.MAX_SOUND_FILE_SIZE) {
+    if (file.size > MAX_SOUND_FILE_SIZE) {
       openAlertDialog('DATEI ZU GROSS', 'Sounds dürfen höchstens 20 MB groß sein.');
       return;
     }
     setLoading(true);
-    m.readFileAsDataUrl(file)
+    readFileAsDataUrl(file)
       .then((dataUrl) => sendUpload(m.ACTIONS.UPLOAD.SOUND, filename, dataUrl))
       .then((stored) => {
         setLoading(false);
@@ -1166,7 +1167,7 @@ export function Controller() {
           <input
             type="file"
             class="hide"
-            accept="image/png, image/jpeg, image/webp"
+            accept={UPLOAD_IMAGE_ACCEPT}
             multiple
             ref={uploadSponsorInput}
             onChange={() => uploadSponsor()}

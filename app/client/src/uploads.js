@@ -1,3 +1,5 @@
+import { displayFileName } from './main.js';
+
 /** How long (ms) the controller waits for the server's UPLOAD.RESULT before it counts an upload as failed. */
 export const UPLOAD_TIMEOUT = 30_000;
 
@@ -45,4 +47,36 @@ export function createUploadTracker(timeout = UPLOAD_TIMEOUT) {
       }
     },
   };
+}
+
+/** Largest sound file (bytes) the controller uploads; sent as base64 over the WebSocket. */
+export const MAX_SOUND_FILE_SIZE = 20 * 1024 * 1024;
+
+/**
+ * Reads a file unchanged as a data URL (sounds are not converted, unlike images, see scaleImage in images.js).
+ *
+ * @param {File} file
+ * @returns {Promise<string>}
+ */
+export function readFileAsDataUrl(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(file);
+  });
+}
+
+/**
+ * List of uploaded files after an upload: entries with the same name as an uploaded file are replaced, the uploaded
+ * files are appended in upload order, all with a fresh cache-busting suffix (a file with the same name was overwritten).
+ *
+ * @param {string[]} list current file names (may carry a `?<timestamp>` suffix)
+ * @param {string[]} filenames uploaded file names (without suffix)
+ * @param {number} [timestamp] cache-busting suffix
+ * @returns {string[]}
+ */
+export function addUploadedFiles(list, filenames, timestamp = new Date().valueOf()) {
+  const names = new Set(filenames.map(displayFileName));
+  return [...list.filter((f) => !names.has(displayFileName(f))), ...[...names].map((f) => f + '?' + timestamp)];
 }
