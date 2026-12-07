@@ -1,5 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { addUploadedFiles, createUploadTracker, UPLOAD_TIMEOUT } from './uploads.js';
+import {
+  addUploadedFiles,
+  createUploadTracker,
+  getOverwriteQuestion,
+  getOverwrites,
+  UPLOAD_TIMEOUT,
+} from './uploads.js';
 
 describe('createUploadTracker', () => {
   beforeEach(() => {
@@ -72,5 +78,37 @@ describe('addUploadedFiles', () => {
 
   it('works with an empty list and ignores duplicate uploads', () => {
     expect(addUploadedFiles([], ['a.png', 'a.png'], 3)).toEqual(['a.png?3']);
+  });
+});
+
+describe('getOverwrites', () => {
+  it('marks files whose name is already uploaded, ignoring the cache-busting suffix', () => {
+    expect(getOverwrites(['a.png', 'b.png', 'c.png'], ['b.png?123', 'x.png'])).toEqual([false, true, false]);
+  });
+
+  it('marks a later file with the same name as an earlier one of the selection', () => {
+    // logo.svg and logo.png are both stored as logo.png: the first is new, the second would overwrite it
+    expect(getOverwrites(['logo.png', 'other.png', 'logo.png'], [])).toEqual([false, false, true]);
+  });
+
+  it('never marks unusable files (they fail on upload)', () => {
+    expect(getOverwrites([null, null, 'a.png'], ['a.png'])).toEqual([false, false, true]);
+  });
+
+  it('is all false without uploads so far', () => {
+    expect(getOverwrites(['a.png', 'b.png'], [])).toEqual([false, false]);
+  });
+});
+
+describe('getOverwriteQuestion', () => {
+  it('names the files once', () => {
+    expect(getOverwriteQuestion(['logo.png'])).toBe('logo.png GIBT ES SCHON. ERSETZEN?');
+    expect(getOverwriteQuestion(['a.png', 'b.png', 'a.png'])).toBe('a.png, b.png GIBT ES SCHON. ERSETZEN?');
+  });
+
+  it('counts the rest beyond max', () => {
+    expect(getOverwriteQuestion(['a', 'b', 'c', 'd', 'e'])).toBe('a, b, c UND 2 WEITERE GIBT ES SCHON. ERSETZEN?');
+    expect(getOverwriteQuestion(['a', 'b', 'c', 'd'], 3)).toBe('a, b, c UND 1 WEITERE GIBT ES SCHON. ERSETZEN?');
+    expect(getOverwriteQuestion(['a', 'b', 'c'])).toBe('a, b, c GIBT ES SCHON. ERSETZEN?');
   });
 });

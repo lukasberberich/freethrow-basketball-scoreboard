@@ -68,6 +68,11 @@ Hochladen auf eine passende Größe verkleinert; GIF, BMP, AVIF und SVG werden d
 wird `logo.png`, von animierten GIFs bleibt das erste Bild). HEIC-Fotos vom iPhone gehen nicht, sie müssen vorher z. B.
 als JPG exportiert werden.
 
+Gibt es eine Datei mit demselben Namen schon (auch nach dem Umbenennen, z. B. `logo.svg` → `logo.png`), fragt der
+Controller vor dem Hochladen nach: "ERSETZEN" überschreibt die vorhandene Datei, "ÜBERSPRINGEN" lädt nur die neuen
+Dateien hoch (bzw. "ABBRECHEN", wenn es keine neuen gibt). Nach dem Ersetzen zeigt ein Browser ggf noch kurz das alte
+Bild.
+
 Hinweis: Windows zeigt beim ersten Start evtl. eine SmartScreen-Warnung ("Unbekannter Herausgeber"), weil das Programm
 nicht signiert ist: _Weitere Informationen_ → _Trotzdem ausführen_.
 
@@ -222,8 +227,7 @@ Bei der Liste der Sponsoren gibt es folgende Möglichkeiten der Interaktion:
   während Pausen und Timeouts aktiviert werden.
 - Stopp-Knopf: Mit dem Stopp-Knopf wird die Anzeige der Liste der Sponsoren gestoppt.
 - Plus-Knopf: Durch das Klicken des Plus-Knopfes öffnet sich der Datei-Explorer, in dem Bilder/Logos der Sponsoren
-  hochgeladen werden können. Es können mehrere Bilder auf einmal ausgewählt werden. Dateien mit gleichem Namen werden
-  überschrieben, aber ggf wird noch das alte Bild im Browser angezeigt.
+  hochgeladen werden können. Es können mehrere Bilder auf einmal ausgewählt werden.
 - Stern-Knopf: Mit diesem Knopf kann der Sponsor als `Sponsor of the Day` ausgewählt werden. Dieser wird auf der Anzeige
   im unteren Bereich während des Spiels dauerhaft dargestellt. Zudem wird der Sponsor of the Day während des PREGAME
   Countdowns auf der Anzeige dargestellt. Ist kein Sponsor of the Day ausgewählt, laufen während des PREGAME Countdowns
@@ -262,8 +266,7 @@ Mit einem Klick auf den Knopf öffnet sich ein Dialog mit je einer Spalte für d
   "LOGO HOCHLADEN" öffnet sich der Datei-Explorer, in dem ein oder mehrere neue Bilder ausgewählt werden können; sie
   erscheinen danach in beiden Spalten, das zuletzt hochgeladene ist für dieses Team gleich ausgewählt. Mit dem roten ×
   an einem Logo wird es nach einer Rückfrage sofort gelöscht (nicht erst mit "Übernehmen"); Teams, die es verwenden,
-  haben danach kein Logo mehr. Dateien mit gleichem Namen werden überschrieben, aber ggf wird noch das alte Bild im
-  Browser angezeigt.
+  haben danach kein Logo mehr.
 
 Erst mit "Übernehmen" werden die Änderungen gespeichert:
 
@@ -292,7 +295,7 @@ Hintergrund und Text-Farbe zusammen aussehen.
   Hintergrundbild zeigt die Anzeige eine dunkelgraue Fläche ("Kein Hintergrundbild"). Mit einem Klick wird ein
   Hintergrund ausgewählt. Mit dem Knopf "HINTERGRUND HOCHLADEN" öffnet sich der Datei-Explorer, in dem ein oder mehrere
   hochzuladende Bilder ausgewählt werden können. Sie erscheinen danach in der Liste, das zuletzt hochgeladene ist gleich
-  ausgewählt. Dateien mit gleichem Namen werden überschrieben, aber ggf wird noch das alte Bild im Browser angezeigt.
+  ausgewählt.
 - **STANDARD**: Mit dem Häkchen neben einem Hintergrund wird dieser zum Standard-Hintergrund. Mit ihm beginnt jeder neue
   Tag, und auf ihn setzt "Reset Game" zurück. Es kann höchstens ein Standard gesetzt sein; ohne Häkchen gibt es keinen.
   Der Standard wird in der Datei `config.json` (neben den Ordnern `db` und `uploads`) gespeichert und bleibt daher auch
@@ -331,9 +334,9 @@ Mit einem Klick auf den Knopf öffnet sich ein Dialog mit einer Zeile pro Soundb
 
 Darunter stehen alle **HOCHGELADENEN SOUNDS**, ebenfalls mit ⏵ zum Probehören. Mit "SOUND HOCHLADEN" öffnet sich der
 Datei-Explorer, in dem ein neuer Sound ausgewählt werden kann (mp3, wav, ogg, opus, m4a, aac, webm oder flac, höchstens
-20 MB). Er erscheint danach in der Liste und in der Auswahl jedes Knopfs. Dateien mit gleichem Namen werden
-überschrieben. Mit dem roten × wird ein Sound nach einer Rückfrage sofort gelöscht (nicht erst mit "Übernehmen");
-Knöpfe, die ihn verwenden, behalten ihren Namen, haben aber keinen Sound mehr.
+20 MB). Er erscheint danach in der Liste und in der Auswahl jedes Knopfs. Mit dem roten × wird ein Sound nach einer
+Rückfrage sofort gelöscht (nicht erst mit "Übernehmen"); Knöpfe, die ihn verwenden, behalten ihren Namen, haben aber
+keinen Sound mehr.
 
 Erst mit "Übernehmen" werden Namen und Sounds gespeichert. Sie stehen in `config.json` und bleiben damit auch an den
 folgenden Tagen und nach "Reset Game" erhalten. Die Sound-Dateien liegen im Ordner `uploads/sounds/`.

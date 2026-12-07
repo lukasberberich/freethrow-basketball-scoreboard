@@ -80,3 +80,35 @@ export function addUploadedFiles(list, filenames, timestamp = new Date().valueOf
   const names = new Set(filenames.map(displayFileName));
   return [...list.filter((f) => !names.has(displayFileName(f))), ...[...names].map((f) => f + '?' + timestamp)];
 }
+
+/**
+ * Which of the files to upload would overwrite a file: its name is already in `list` or comes earlier in the same
+ * selection (e.g. `logo.svg` and `logo.png` are both stored as `logo.png`).
+ *
+ * @param {(string | null)[]} filenames names the files are stored under, in upload order (null = unusable, is skipped)
+ * @param {string[]} list file names already uploaded (may carry a `?<timestamp>` suffix)
+ * @returns {boolean[]} per file
+ */
+export function getOverwrites(filenames, list) {
+  const taken = new Set(list.map(displayFileName));
+  return filenames.map((filename) => {
+    if (!filename) {
+      return false;
+    }
+    const overwrites = taken.has(filename);
+    taken.add(filename);
+    return overwrites;
+  });
+}
+
+/**
+ * Question before overwriting files, at most `max` names (the rest counted).
+ *
+ * @param {string[]} names
+ */
+export function getOverwriteQuestion(names, max = 3) {
+  const unique = [...new Set(names)];
+  const shown = unique.slice(0, max).join(', ');
+  const more = unique.length - max;
+  return `${more > 0 ? `${shown} UND ${more} WEITERE` : shown} GIBT ES SCHON. ERSETZEN?`;
+}

@@ -17,8 +17,15 @@ import { LoadingSpinner } from '../components/LoadingSpinner';
 import { NonFocusableButton } from '../components/NonFocusableButton';
 import { TeamLogo } from '../components/TeamLogo';
 import ReconnectingWebSocket from 'reconnecting-websocket';
-import { scaleImage, UPLOAD_IMAGE_ACCEPT, UPLOAD_IMAGE_SIZE } from '../images';
-import { addUploadedFiles, createUploadTracker, MAX_SOUND_FILE_SIZE, readFileAsDataUrl } from '../uploads';
+import { getUploadImageTarget, scaleImage, UPLOAD_IMAGE_ACCEPT, UPLOAD_IMAGE_SIZE } from '../images';
+import {
+  addUploadedFiles,
+  createUploadTracker,
+  getOverwriteQuestion,
+  getOverwrites,
+  MAX_SOUND_FILE_SIZE,
+  readFileAsDataUrl,
+} from '../uploads';
 
 export function Controller() {
   // absichtlich auf localhost, da nur auf ausführendem Laptop Zugriff sein soll
@@ -362,17 +369,52 @@ export function Controller() {
   }
 
   /**
-   * Scales and converts the selected images in the browser (see scaleImage) and uploads them one after the other,
-   * each after the server stored the previous one; the loading animation runs until the last answer.
-   * `onUploaded(filename)` is called for every stored image (stored name, e.g. `logo.svg` → `logo.png`, without
-   * cache-busting suffix). Images that could not be read or stored are reported together in one alert at the end.
+   * Asks before files would overwrite existing ones (same stored name, see getOverwrites): ERSETZEN uploads all files,
+   * ÜBERSPRINGEN only the new ones (ABBRECHEN if there are none), Escape none. Without overwrites: uploads right away.
+   *
+   * @param {File[]} files
+   * @param {(string | null)[]} filenames stored name per file
+   * @param {string[]} list names already uploaded
+   * @param {(files: File[]) => void} upload
    */
-  async function uploadImages(input, action, onUploaded, setLoading = (v) => {}) {
+  function confirmOverwrites(files, filenames, list, upload) {
+    const overwrites = getOverwrites(filenames, list);
+    if (!overwrites.includes(true)) {
+      upload(files);
+      return;
+    }
+    const newFiles = files.filter((f, i) => !overwrites[i]);
+    openConfirmDialog(getOverwriteQuestion(filenames.filter((f, i) => overwrites[i])), () => upload(files), '', {
+      confirmLabel: 'ERSETZEN',
+      cancelLabel: newFiles.length > 0 ? 'ÜBERSPRINGEN' : 'ABBRECHEN',
+      onCancel: () => {
+        if (newFiles.length > 0) {
+          upload(newFiles);
+        }
+      },
+    });
+  }
+
+  /**
+   * Uploads the selected images; asks first if some would overwrite one in `list` (see confirmOverwrites).
+   */
+  function uploadImages(input, action, list, onUploaded, setLoading = (v) => {}) {
     const files = [...(input.files ?? [])];
     input.value = '';
     if (files.length === 0) {
       return;
     }
+    const filenames = files.map((file) => getUploadImageTarget(file.name)?.filename ?? null);
+    confirmOverwrites(files, filenames, list, (selected) => uploadImageFiles(selected, action, onUploaded, setLoading));
+  }
+
+  /**
+   * Scales and converts images in the browser (see scaleImage) and uploads them one after the other, each after the
+   * server stored the previous one; the loading animation runs until the last answer. `onUploaded(filename)` is called
+   * for every stored image (stored name, e.g. `logo.svg` → `logo.png`, without cache-busting suffix). Images that could
+   * not be read or stored are reported together in one alert at the end.
+   */
+  async function uploadImageFiles(files, action, onUploaded, setLoading) {
     setLoading(true);
     const failed = [];
     for (const file of files) {
@@ -406,6 +448,7 @@ export function Controller() {
     uploadImages(
       input,
       m.ACTIONS.UPLOAD.LOGO,
+      availableLogos(),
       (filename) => {
         const logos = addUploadedFiles(availableLogos(), [filename]);
         setAvailableLogos(logos);
@@ -428,6 +471,7 @@ export function Controller() {
     uploadImages(
       uploadSponsorInput,
       m.ACTIONS.UPLOAD.SPONSOR.ADD,
+      sponsorsList(),
       (filename) => setSponsorsList(addUploadedFiles(sponsorsList(), [filename])),
       setSponsorsLoading,
     );
@@ -441,6 +485,7 @@ export function Controller() {
     uploadImages(
       input,
       m.ACTIONS.UPLOAD.BACKGROUND,
+      availableBackgrounds(),
       (filename) => {
         const backgrounds = addUploadedFiles(availableBackgrounds(), [filename]);
         const refreshed = backgrounds[backgrounds.length - 1];
@@ -490,6 +535,12 @@ export function Controller() {
       openAlertDialog('DATEI ZU GROSS', 'Sounds dürfen höchstens 20 MB groß sein.');
       return;
     }
+    confirmOverwrites([file], [filename], availableSounds(), () =>
+      uploadSoundFile(file, filename, setLoading, onUploaded),
+    );
+  }
+
+  function uploadSoundFile(file, filename, setLoading, onUploaded) {
     setLoading(true);
     readFileAsDataUrl(file)
       .then((dataUrl) => sendUpload(m.ACTIONS.UPLOAD.SOUND, filename, dataUrl))
