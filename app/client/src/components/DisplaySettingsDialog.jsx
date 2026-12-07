@@ -172,7 +172,7 @@ export function DisplaySettingsDialog() {
               </div>
             </Show>
           </div>
-          <button class="btn btn-add upload" onClick={() => uploadInput.click()}>
+          <button class="btn btn-add upload" disabled={loading()} onClick={() => uploadInput.click()}>
             HINTERGRUND HOCHLADEN
           </button>
           <input

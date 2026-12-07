@@ -143,7 +143,13 @@ export function TeamSettingsDialog() {
                       </div>
                     </Show>
                   </div>
-                  <button type="button" class="btn upload" onClick={() => uploadInputs[team.key].click()}>
+                  <button
+                    type="button"
+                    class="btn upload"
+                    // both teams share the logo list: one upload at a time
+                    disabled={loading().home || loading().away}
+                    onClick={() => uploadInputs[team.key].click()}
+                  >
                     LOGO HOCHLADEN
                   </button>
                   <input

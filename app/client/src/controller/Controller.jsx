@@ -1157,7 +1157,12 @@ export function Controller() {
 
           <NonFocusableButton class="rs-4 c-1 fs-2" onClick={() => stopSponsors()} label="&#x23F9;" />
 
-          <NonFocusableButton class="rs-4 c-1 fs-2" onClick={() => uploadSponsorInput.click()} label="+" />
+          <NonFocusableButton
+            class="rs-4 c-1 fs-2"
+            disabled={sponsorsLoading()}
+            onClick={() => uploadSponsorInput.click()}
+            label="+"
+          />
           <input
             type="file"
             class="hide"
@@ -1445,9 +1450,12 @@ export function Controller() {
   background: var(--neutral-active);
 }
 
-/* soundboard: buttons without a sound disabled and faint, a playing sound green (click again to stop) */
+/* soundboard: buttons without a sound disabled and faint, a playing sound green (click again to stop);
+   sponsors: the upload button is disabled while an upload runs */
 #soundboard button:disabled,
-#soundboard button:disabled:hover {
+#soundboard button:disabled:hover,
+#sponsors button:disabled,
+#sponsors button:disabled:hover {
   opacity: 0.4;
   background: var(--neutral);
   cursor: default;
