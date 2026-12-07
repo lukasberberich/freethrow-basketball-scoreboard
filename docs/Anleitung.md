@@ -59,6 +59,10 @@ Beim ersten Start werden daneben die Ordner `db/` (Spielstände) und `uploads/` 
 Hintergründe, Sounds) angelegt, später auch die Datei `config.json` (dauerhafte Einstellungen). **Update:** nur
 `scoreboard.exe` und `public/` ersetzen, `db/`, `uploads/` und `config.json` bleiben erhalten.
 
+Hochgeladene Dateien werden unter einem vereinfachten Namen gespeichert: Umlaute werden ersetzt (ä → ae, ß → ss),
+Leerzeichen und Sonderzeichen werden zu `_` (aus `Bäckerei Müller #1.png` wird `Baeckerei_Mueller_1.png`). Ein Name ohne
+lateinische Buchstaben oder Ziffern (z. B. nur chinesische Zeichen) wird abgelehnt; dann die Datei vorher umbenennen.
+
 Hinweis: Windows zeigt beim ersten Start evtl. eine SmartScreen-Warnung ("Unbekannter Herausgeber"), weil das Programm
 nicht signiert ist: _Weitere Informationen_ → _Trotzdem ausführen_.
 

@@ -1,6 +1,6 @@
 import { ACTIONS } from '../shared/actions.js';
 import { isSoundFile } from '../shared/soundboard.js';
-import { uploadFileName } from './security.js';
+import { safeFileName } from '../shared/filenames.js';
 
 /** Upload actions and the folder in uploadDir their files go to. */
 export const UPLOAD_ACTION_FOLDERS = {
@@ -20,14 +20,14 @@ export function isUploadAction(action) {
  * '' or application/octet-stream for some audio files), only the file extension (shared/soundboard.js).
  *
  * @param {{ action: string, filename?: string, value?: string }} object
- * @returns {{ folder: string, filename: string, data: Buffer }} filename without path (no path traversal, security.js)
+ * @returns {{ folder: string, filename: string, data: Buffer }} filename: safeFileName (no path, URL-safe)
  * @throws {Error} unknown action, invalid file name, unsupported type or data
  */
 export function decodeUpload({ action, filename, value }) {
   if (!isUploadAction(action)) {
     throw new Error('Not an upload action: ' + action);
   }
-  const name = uploadFileName(filename);
+  const name = safeFileName(filename);
   if (!name) {
     throw new Error('Invalid file name ' + filename);
   }

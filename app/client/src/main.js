@@ -4,6 +4,7 @@ import { ACTIONS } from '../../shared/actions.js';
 export { ACTIONS, READ_ACTIONS, GAMETIME_DB_KEY } from '../../shared/actions.js';
 // soundboard helpers (also used by the server)
 export * from '../../shared/soundboard.js';
+export { safeFileName } from '../../shared/filenames.js';
 
 /**
  *

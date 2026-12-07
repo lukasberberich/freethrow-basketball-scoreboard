@@ -41,6 +41,11 @@ describe('decodeUpload', () => {
     }
   });
 
+  it('stores the URL-safe name (shared/filenames.js), the same the controller computes', () => {
+    const upload = decodeUpload({ action: ACTIONS.UPLOAD.SPONSOR.ADD, filename: 'Bäckerei Müller #1.png', value: PNG });
+    expect(upload.filename).toBe('Baeckerei_Mueller_1.png');
+  });
+
   it('strips paths from the file name (no path traversal)', () => {
     const upload = decodeUpload({ action: ACTIONS.UPLOAD.LOGO, filename: '../../server/main.png', value: PNG });
     expect(upload.filename).toBe('main.png');

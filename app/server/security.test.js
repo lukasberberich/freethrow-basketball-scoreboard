@@ -1,28 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isAllowedOrigin, uploadFileName } from './security.js';
-
-describe('uploadFileName', () => {
-  it('keeps a plain name and replaces spaces', () => {
-    expect(uploadFileName('logo.png')).toBe('logo.png');
-    expect(uploadFileName('mein logo.png')).toBe('mein_logo.png');
-  });
-
-  it('strips every path, so nothing is written or deleted outside the upload folder', () => {
-    expect(uploadFileName('../../app/server/main.js')).toBe('main.js');
-    expect(uploadFileName('/etc/passwd')).toBe('passwd');
-    expect(uploadFileName('sponsors/../../config.json')).toBe('config.json');
-  });
-
-  it('refuses empty names and dot files', () => {
-    expect(uploadFileName('')).toBe('');
-    expect(uploadFileName(undefined)).toBe('');
-    expect(uploadFileName(null)).toBe('');
-    expect(uploadFileName('..')).toBe('');
-    expect(uploadFileName('.')).toBe('');
-    expect(uploadFileName('../')).toBe('');
-    expect(uploadFileName('.gitkeep')).toBe('');
-  });
-});
+import { isAllowedOrigin } from './security.js';
 
 describe('isAllowedOrigin', () => {
   const options = { ports: [3000, 4200], machineName: 'Scoreboard-PC' };

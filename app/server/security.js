@@ -1,18 +1,4 @@
 import net from 'node:net';
-import path from 'node:path';
-
-/**
- * File name for an upload folder, taken from a client message: only the base name (no path traversal out of the
- * folder), spaces replaced by `_`. Returns '' for an empty name or a dot file (incl. `.` / `..`): the caller must then
- * neither write nor delete anything.
- */
-export function uploadFileName(name) {
-  const filename = path.basename(String(name ?? '')).replaceAll(' ', '_');
-  if (filename === '' || filename.startsWith('.')) {
-    return '';
-  }
-  return filename;
-}
 
 /** Host name of a `Host` header or an origin URL, lower case, IPv6 without brackets; null if it does not parse. */
 function hostnameOf(value) {

@@ -8,7 +8,8 @@ import mime from 'mime-types';
 import { WebSocketServer, WebSocket } from 'ws';
 import { ACTIONS, READ_ACTIONS, GAMETIME_DB_KEY } from '../shared/actions.js';
 import { resolvePaths } from './paths.js';
-import { isAllowedOrigin, uploadFileName } from './security.js';
+import { isAllowedOrigin } from './security.js';
+import { safeFileName } from '../shared/filenames.js';
 import { decodeUpload, isUploadAction, uploadResult } from './uploads.js';
 import { emptySoundboard, isSoundFile, normalizeSoundboard, soundboardAfterDelete } from '../shared/soundboard.js';
 
@@ -278,9 +279,9 @@ function handleMessage(ws, message) {
   }
 
   if (object.action === ACTIONS.UPLOAD.SOUND_DELETE) {
-    // basename: no path traversal out of the sounds folder
-    const filename = path.basename(String(object.filename ?? ''));
-    if (filename && !filename.startsWith('.')) {
+    // no path traversal out of the sounds folder (shared/filenames.js)
+    const filename = safeFileName(object.filename);
+    if (filename) {
       removeFromFS(path.join(soundDir, filename));
       // buttons with this sound get none; the sending controller does the same locally
       const soundboard = soundboardAfterDelete(config.soundboard, filename);
@@ -293,9 +294,9 @@ function handleMessage(ws, message) {
   }
 
   if (object.action === ACTIONS.UPLOAD.BACKGROUND_DELETE) {
-    // basename: no path traversal out of the backgrounds folder
-    const filename = path.basename(String(object.filename ?? ''));
-    if (filename && !filename.startsWith('.')) {
+    // no path traversal out of the backgrounds folder (shared/filenames.js)
+    const filename = safeFileName(object.filename);
+    if (filename) {
       removeFromFS(path.join(backgroundDir, filename));
       if (filename === config.defaultBackground) {
         saveConfig({ defaultBackground: null });
@@ -306,9 +307,9 @@ function handleMessage(ws, message) {
   }
 
   if (object.action === ACTIONS.UPLOAD.LOGO_DELETE) {
-    // basename: no path traversal out of the logos folder
-    const filename = path.basename(String(object.filename ?? ''));
-    if (filename && !filename.startsWith('.')) {
+    // no path traversal out of the logos folder (shared/filenames.js)
+    const filename = safeFileName(object.filename);
+    if (filename) {
       removeFromFS(path.join(uploadDir, 'logos', filename));
       // a team using the logo gets none (basketball SVG); the sending controller does the same locally
       if (filename === config.homeLogo) {
@@ -353,8 +354,8 @@ function handleMessage(ws, message) {
   }
 
   if (object.action === ACTIONS.UPLOAD.SPONSOR.DELETE) {
-    // no path traversal out of the sponsors folder (security.js)
-    const filename = uploadFileName(object.filename);
+    // no path traversal out of the sponsors folder (shared/filenames.js)
+    const filename = safeFileName(object.filename);
     if (filename) {
       removeFromFS(path.join(uploadDir, 'sponsors', filename));
       sendToWebsockets(ws, { ...object, value: filename, filename });

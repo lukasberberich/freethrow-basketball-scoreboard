@@ -28,7 +28,7 @@ stays outside.
 | -------------------------- | ------------------------------------------------------------------------------------------------------ |
 | [app/](app/)               | The program: one npm package (`package.json`, `vite.config.js`, `jsconfig.json`) for server and client |
 | [app/server/](app/server/) | Node server (`main.js`, `paths.js`, `security.js`, `uploads.js`)                                       |
-| [app/shared/](app/shared/) | Code used by server and client: `actions.js` (WebSocket action names), `soundboard.js`                 |
+| [app/shared/](app/shared/) | Code used by server and client: `actions.js` (WebSocket action names), `soundboard.js`, `filenames.js` |
 | [app/client/](app/client/) | Vite root: `index.html`, `src/`, `public/` (bundled assets: buzzers, fonts, icons, favicon)            |
 | `app/dist/`                | Built client (git-ignored, emptied by every `vite build`)                                              |
 | `data/`                    | Runtime data, git-ignored: `db/`, `uploads/`, `config.json`                                            |
@@ -145,8 +145,11 @@ Every client opens a WebSocket to `ws://<host>:8080` and exchanges JSON messages
   header, port 3000 (Node server) or 4200 (Vite dev server), and that host name must be `localhost`, an IP address or
   the machine's name (`os.hostname()`, also `.local`). Otherwise any website open on the laptop could control the
   scoreboard. No `Origin` (non-browser clients) is allowed. A new port or dev setup must be added there.
-- **File names from messages** (uploads and deletes) always go through `uploadFileName()` (security.js) or
-  `path.basename`, never straight into `path.join`: no path traversal out of the upload folders.
+- **File names from messages** (uploads and deletes) always go through `safeFileName()`
+  ([app/shared/filenames.js](app/shared/filenames.js)), never straight into `path.join`: base name only (no path
+  traversal out of the upload folders), umlauts → `ae`/`oe`/`ue`/`ss`, everything except `A-Z a-z 0-9 . _ -` → `_`. The
+  controller uses it too before uploading, so both agree on the name, and the name is URL-safe as it is (the static file
+  server does not URL-decode paths).
 
 - **Write actions** (`ACTIONS.*`, e.g. `HOME.POINTS`): the server persists the value through `writeValue()`, then
   **broadcasts it to all other clients, not back to the sender** (`sendToWebsockets`).
@@ -157,36 +160,36 @@ Every client opens a WebSocket to `ws://<host>:8080` and exchanges JSON messages
 - **Uploads** (`UPLOAD.LOGO`, `UPLOAD.SPONSOR.ADD`, `UPLOAD.BACKGROUND`) send a base64 data URL. The controller scales
   the image in the browser first (`m.scaleImage` with `m.UPLOAD_IMAGE_SIZE`: logo 256px, sponsor 1000px, background
   1920px, aspect ratio kept, never enlarged; output format follows the file extension). The server only decodes it and
-  writes it to `<uploadDir>/{logos|sponsors|backgrounds}/`, with spaces in the filename replaced by `_`
-  (`decodeUpload()` in [app/server/uploads.js](app/server/uploads.js), tested in `uploads.test.js`; also for
-  `UPLOAD.SOUND`). Once the file is written, or the upload failed, the server answers **only the uploading socket** with
-  `UPLOAD.RESULT` = `{ upload, filename, ok }` (`filename` as the client sent it); `UPLOAD.SPONSOR.ADD` is broadcast to
-  the others only after the write. The controller uploads several selected files one after the other and waits for each
-  answer (`createUploadTracker()` in [app/client/src/uploads.js](app/client/src/uploads.js): no answer within
-  `UPLOAD_TIMEOUT` = 30 s counts as failed); the loading animation runs until then, failures are shown in one alert.
-  `uploadDir` is `data/uploads/` (git-ignored; packaged: `uploads/` next to the exe), also with `--dev`: the Vite dev
-  server proxies `/logos/`, `/sponsors/`, `/backgrounds/` and `/sounds/` to the Node server
-  ([app/vite.config.js](app/vite.config.js)). The upload folders (`UPLOAD_FOLDERS` in main.js) are served and listed
-  (`READ.UPLOAD.AVAILABLE_*`) **only from `uploadDir`**; nothing of them is bundled in `app/client/public`. Every other
-  path is served only from `staticDir`.
+  writes it to `<uploadDir>/{logos|sponsors|backgrounds}/` under its `safeFileName()` (`decodeUpload()` in
+  [app/server/uploads.js](app/server/uploads.js), tested in `uploads.test.js`; also for `UPLOAD.SOUND`). Once the file
+  is written, or the upload failed, the server answers **only the uploading socket** with `UPLOAD.RESULT` =
+  `{ upload, filename, ok }` (`filename` as the client sent it); `UPLOAD.SPONSOR.ADD` is broadcast to the others only
+  after the write. The controller uploads several selected files one after the other and waits for each answer
+  (`createUploadTracker()` in [app/client/src/uploads.js](app/client/src/uploads.js): no answer within `UPLOAD_TIMEOUT`
+  = 30 s counts as failed); the loading animation runs until then, failures are shown in one alert. `uploadDir` is
+  `data/uploads/` (git-ignored; packaged: `uploads/` next to the exe), also with `--dev`: the Vite dev server proxies
+  `/logos/`, `/sponsors/`, `/backgrounds/` and `/sounds/` to the Node server ([app/vite.config.js](app/vite.config.js)).
+  The upload folders (`UPLOAD_FOLDERS` in main.js) are served and listed (`READ.UPLOAD.AVAILABLE_*`) **only from
+  `uploadDir`**; nothing of them is bundled in `app/client/public`. Every other path is served only from `staticDir`.
 - **Logos**: none is bundled. No logo = `null` (`''` on the wire, like backgrounds) for `CONFIG.HOME_LOGO` and
   `AWAY.LOGO`; clients read values through `m.normalizeLogo` (also maps old `'null'`). All three screens render logos
   with [TeamLogo.jsx](app/client/src/components/TeamLogo.jsx) (logo + `image-shadow` copy), which shows the inline
   basketball SVG `m.BASKETBALL_LOGO_URL` (`m.getLogoSrc`) when there is no logo or the file fails to load. The team
   settings dialog has a "KEIN LOGO" tile and an × per uploaded logo: `UPLOAD.LOGO.DELETE` (`UPLOAD.LOGO_DELETE`) deletes
-  `<uploadDir>/logos/<basename>` right away; a team using it gets none (`m.logoAfterDelete` in the controller and the
-  dialog; the server clears `config.homeLogo` / the `AWAY.LOGO` row and broadcasts `CONFIG.HOME_LOGO` / `AWAY.LOGO`).
+  `<uploadDir>/logos/<safeFileName>` right away; a team using it gets none (`m.logoAfterDelete` in the controller and
+  the dialog; the server clears `config.homeLogo` / the `AWAY.LOGO` row and broadcasts `CONFIG.HOME_LOGO` /
+  `AWAY.LOGO`).
 - **Soundboard**: 6 buttons in the controller, `CONFIG.SOUNDBOARD` (config.json) = array of `{ name, sound }` (`sound` =
   file name in `<uploadDir>/sounds/` or `null`). Rules and helpers (`normalizeSoundboard`, `soundboardAfterDelete`,
   `getSoundLabel`, `isSoundFile`, `SOUND_EXTENSIONS`) live in [app/shared/soundboard.js](app/shared/soundboard.js), used
   by the server (normalize on write and read) and re-exported by `main.js`. `UPLOAD.SOUND` sends the file **unchanged**
   as a data URL (`m.readFileAsDataUrl`, max `m.MAX_SOUND_FILE_SIZE` = 20 MB); the server only accepts `SOUND_EXTENSIONS`
-  and stores it under its basename. `UPLOAD.SOUND.DELETE` (`UPLOAD.SOUND_DELETE`) deletes the file right away; buttons
-  with that sound keep their name, lose the sound, and the server broadcasts `CONFIG.SOUNDBOARD`. Edited in
+  and stores it under its `safeFileName()`. `UPLOAD.SOUND.DELETE` (`UPLOAD.SOUND_DELETE`) deletes the file right away;
+  buttons with that sound keep their name, lose the sound, and the server broadcasts `CONFIG.SOUNDBOARD`. Edited in
   [SoundboardSettingsDialog.jsx](app/client/src/components/SoundboardSettingsDialog.jsx) (menu
   `SOUNDBOARD-EINSTELLUNGEN`: name and sound per button; below, the uploaded sounds with preview, delete and upload). No
   sound is bundled.
-- **Backgrounds**: none is bundled. `UPLOAD.BACKGROUND.DELETE` deletes `<uploadDir>/backgrounds/<basename>`; not
+- **Backgrounds**: none is bundled. `UPLOAD.BACKGROUND.DELETE` deletes `<uploadDir>/backgrounds/<safeFileName>`; not
   broadcast. No background = `''` on the wire (never send `null`: `updateValueInDB` would store `'null'`);
   `m.getMainStyle` then shows plain dark gray.
 - **`config.json`** (in `dataDir`, git-ignored, created on first change; `loadConfig`/`saveConfig` in

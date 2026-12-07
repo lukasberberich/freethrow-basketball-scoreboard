@@ -363,7 +363,7 @@ export function Controller() {
   /**
    * Scales the selected images in the browser (see m.scaleImage) and uploads them one after the other, each after the
    * server stored the previous one; the loading animation runs until the last answer. `onUploaded(filename)` is called
-   * for every stored image (name with spaces replaced by `_`, without cache-busting suffix). Images that could not be
+   * for every stored image (name from m.safeFileName, without cache-busting suffix). Images that could not be
    * read or stored are reported together in one alert at the end.
    */
   async function uploadImages(input, action, onUploaded, setLoading = (v) => {}) {
@@ -375,7 +375,7 @@ export function Controller() {
     setLoading(true);
     const failed = [];
     for (const file of files) {
-      const filename = file.name.replaceAll(' ', '_');
+      const filename = m.safeFileName(file.name);
       let stored = false;
       try {
         stored = await sendUpload(action, filename, await m.scaleImage(file, m.UPLOAD_IMAGE_SIZE[action]));
@@ -480,7 +480,7 @@ export function Controller() {
     if (!file) {
       return;
     }
-    const filename = file.name.replaceAll(' ', '_');
+    const filename = m.safeFileName(file.name);
     if (!m.isSoundFile(filename)) {
       openAlertDialog('DATEITYP NICHT UNTERSTÜTZT', 'Erlaubt: ' + m.SOUND_EXTENSIONS.join(', '));
       return;
