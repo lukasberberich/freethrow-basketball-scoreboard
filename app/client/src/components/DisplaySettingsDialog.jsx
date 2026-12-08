@@ -2,6 +2,7 @@ import { createEffect, createSignal, For, on, Show } from 'solid-js';
 import * as m from '../main';
 import { UPLOAD_IMAGE_ACCEPT } from '../images';
 import { fileSrc, uploadVersions } from '../uploadVersions';
+import { dropFiles } from '../dropFiles';
 import { LoadingSpinner } from './LoadingSpinner';
 import { DANGER_DIALOG_STYLE, openConfirmDialog } from './ConfirmDialog';
 
@@ -77,139 +78,158 @@ export function DisplaySettingsDialog() {
 
   return (
     <>
-      <dialog class="display-settings-dialog" ref={dialog} onClose={() => setOpen(false)}>
+      {/* files dropped anywhere on the dialog are uploaded as backgrounds */}
+      <dialog
+        class="display-settings-dialog"
+        ref={dialog}
+        onClose={() => setOpen(false)}
+        data-drop-label="HINTERGRUND HOCHLADEN"
+        {...dropFiles(() => uploadInput, loading)}
+      >
         <Show when={open()}>
-          <div class="labelContainer">
-            <label>ANZEIGE-EINSTELLUNGEN</label>
-            <div class="hint">Gilt für Anzeige und Stream, nicht für den Controller.</div>
-          </div>
-
-          <button type="button" class="btn open-view" onClick={() => window.open('/view/', 'view', 'popup')}>
-            ANZEIGE ÖFFNEN
-          </button>
-
-          <label class="mirror">
-            <input
-              type="checkbox"
-              checked={selectedMirrored()}
-              onChange={(e) => setSelectedMirrored(e.currentTarget.checked)}
-            />
-            <span>
-              ANZEIGE SPIEGELN
-              <span class="hint">
-                Ohne Häkchen zeigt die Anzeige die Teams auf denselben Seiten wie der Controller. Mit Häkchen ist sie
-                seitenverkehrt: Teams getauscht, Ballbesitz-Pfeile gedreht, z. B. wenn der Fernseher hinter dem
-                Controller-Laptop steht.
-              </span>
-            </span>
-          </label>
-
-          {/* team sides like on the display (m.getLeftTeam: follows the controller, swapped when mirrored) */}
-          <div class="preview" style={m.getMainStyle(selectedBackground, selectedTextColor, {}, uploadVersions())}>
-            <span>{previewLeftTeam() === 'home' ? 'HEIM' : 'GAST'}</span>
-            <span class="preview-score">{previewLeftTeam() === 'home' ? '42 : 38' : '38 : 42'}</span>
-            <span>{previewLeftTeam() === 'home' ? 'GAST' : 'HEIM'}</span>
-          </div>
-
-          <div class="row">
-            <label for="display-text-color">TEXT-FARBE</label>
-            <input
-              id="display-text-color"
-              type="color"
-              value={selectedTextColor()}
-              onInput={(e) => setSelectedTextColor(e.currentTarget.value)}
-            />
-          </div>
-
-          <div class="section-label">HINTERGRUND</div>
-          <div class="hint list-hint">
-            Ein Klick wählt den Hintergrund für die Anzeige. Mit dem Häkchen STANDARD beginnt jeder neue Tag (und RESET
-            GAME) mit diesem Hintergrund.
-          </div>
-          <div class="options">
-            <div
-              class="option"
-              classList={{ selected: !selectedBackground() }}
-              onClick={() => setSelectedBackground('')}
-            >
-              <div class="no-image" style={{ background: m.NO_BACKGROUND_COLOR }} />
-              <span class="option-name">Kein Hintergrundbild</span>
+          <div class="dialog-body">
+            <div class="labelContainer">
+              <label>ANZEIGE-EINSTELLUNGEN</label>
+              <div class="hint">Gilt für Anzeige und Stream, nicht für den Controller.</div>
             </div>
-            <For each={availableBackgrounds()}>
-              {(item) => (
-                <div
-                  class="option"
-                  classList={{ selected: item === selectedBackground() }}
-                  onClick={() => setSelectedBackground(item)}
-                >
-                  <img src={fileSrc('backgrounds', item)} />
-                  <span class="option-name">{item}</span>
-                  <label class="default-toggle" onClick={(e) => e.stopPropagation()}>
-                    <input
-                      type="checkbox"
-                      checked={selectedDefault() === item}
-                      onChange={(e) => setSelectedDefault(e.currentTarget.checked ? item : null)}
-                    />
-                    STANDARD
-                  </label>
-                  <button
-                    type="button"
-                    class="btn btn-sub remove"
-                    title="Hintergrund entfernen"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      confirmDeleteBackground(item);
-                    }}
-                  >
-                    ENTFERNEN
-                  </button>
-                </div>
-              )}
-            </For>
-            <Show when={loading()}>
-              <div class="loading-container">
-                <LoadingSpinner color="currentColor" size="50" />
-                <span class="align-center">Loading...</span>
-              </div>
-            </Show>
-          </div>
-          <button class="btn btn-add upload" disabled={loading()} onClick={() => uploadInput.click()}>
-            HINTERGRUND HOCHLADEN
-          </button>
-          <input
-            type="file"
-            accept={UPLOAD_IMAGE_ACCEPT}
-            multiple
-            ref={uploadInput}
-            onChange={() => uploadBackground(uploadInput, setLoading, setSelectedBackground)}
-          />
 
-          <div class="actions">
-            <button type="button" class="btn btn-sub" onClick={() => closeDisplaySettingsDialog()}>
-              Abbrechen
+            <button type="button" class="btn open-view" onClick={() => window.open('/view/', 'view', 'popup')}>
+              ANZEIGE ÖFFNEN
             </button>
-            <button
-              type="button"
-              class="btn btn-add"
-              onClick={() => {
-                applySettings({
-                  background: selectedBackground(),
-                  textColor: selectedTextColor(),
-                  defaultBackground: selectedDefault(),
-                  mirrored: selectedMirrored(),
-                });
-                closeDisplaySettingsDialog();
-              }}
-            >
-              Übernehmen
+
+            <label class="mirror">
+              <input
+                type="checkbox"
+                checked={selectedMirrored()}
+                onChange={(e) => setSelectedMirrored(e.currentTarget.checked)}
+              />
+              <span>
+                ANZEIGE SPIEGELN
+                <span class="hint">
+                  Ohne Häkchen zeigt die Anzeige die Teams auf denselben Seiten wie der Controller. Mit Häkchen ist sie
+                  seitenverkehrt: Teams getauscht, Ballbesitz-Pfeile gedreht, z. B. wenn der Fernseher hinter dem
+                  Controller-Laptop steht.
+                </span>
+              </span>
+            </label>
+
+            {/* team sides like on the display (m.getLeftTeam: follows the controller, swapped when mirrored) */}
+            <div class="preview" style={m.getMainStyle(selectedBackground, selectedTextColor, {}, uploadVersions())}>
+              <span>{previewLeftTeam() === 'home' ? 'HEIM' : 'GAST'}</span>
+              <span class="preview-score">{previewLeftTeam() === 'home' ? '42 : 38' : '38 : 42'}</span>
+              <span>{previewLeftTeam() === 'home' ? 'GAST' : 'HEIM'}</span>
+            </div>
+
+            <div class="row">
+              <label for="display-text-color">TEXT-FARBE</label>
+              <input
+                id="display-text-color"
+                type="color"
+                value={selectedTextColor()}
+                onInput={(e) => setSelectedTextColor(e.currentTarget.value)}
+              />
+            </div>
+
+            <div class="section-label">HINTERGRUND</div>
+            <div class="hint list-hint">
+              Ein Klick wählt den Hintergrund für die Anzeige. Mit dem Häkchen STANDARD beginnt jeder neue Tag (und
+              RESET GAME) mit diesem Hintergrund.
+            </div>
+            <div class="options">
+              <div
+                class="option"
+                classList={{ selected: !selectedBackground() }}
+                onClick={() => setSelectedBackground('')}
+              >
+                <div class="no-image" style={{ background: m.NO_BACKGROUND_COLOR }} />
+                <span class="option-name">Kein Hintergrundbild</span>
+              </div>
+              <For each={availableBackgrounds()}>
+                {(item) => (
+                  <div
+                    class="option"
+                    classList={{ selected: item === selectedBackground() }}
+                    onClick={() => setSelectedBackground(item)}
+                  >
+                    <img src={fileSrc('backgrounds', item)} />
+                    <span class="option-name">{item}</span>
+                    <label class="default-toggle" onClick={(e) => e.stopPropagation()}>
+                      <input
+                        type="checkbox"
+                        checked={selectedDefault() === item}
+                        onChange={(e) => setSelectedDefault(e.currentTarget.checked ? item : null)}
+                      />
+                      STANDARD
+                    </label>
+                    <button
+                      type="button"
+                      class="btn btn-sub remove"
+                      title="Hintergrund entfernen"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        confirmDeleteBackground(item);
+                      }}
+                    >
+                      ENTFERNEN
+                    </button>
+                  </div>
+                )}
+              </For>
+              <Show when={loading()}>
+                <div class="loading-container">
+                  <LoadingSpinner color="currentColor" size="50" />
+                  <span class="align-center">Loading...</span>
+                </div>
+              </Show>
+            </div>
+            <button class="btn btn-add upload" disabled={loading()} onClick={() => uploadInput.click()}>
+              HINTERGRUND HOCHLADEN
             </button>
+            <div class="hint drop-hint">oder Bilder auf diesen Dialog ziehen</div>
+            <input
+              type="file"
+              accept={UPLOAD_IMAGE_ACCEPT}
+              multiple
+              ref={uploadInput}
+              onChange={() => uploadBackground(uploadInput, setLoading, setSelectedBackground)}
+            />
+
+            <div class="actions">
+              <button type="button" class="btn btn-sub" onClick={() => closeDisplaySettingsDialog()}>
+                Abbrechen
+              </button>
+              <button
+                type="button"
+                class="btn btn-add"
+                onClick={() => {
+                  applySettings({
+                    background: selectedBackground(),
+                    textColor: selectedTextColor(),
+                    defaultBackground: selectedDefault(),
+                    mirrored: selectedMirrored(),
+                  });
+                  closeDisplaySettingsDialog();
+                }}
+              >
+                Übernehmen
+              </button>
+            </div>
           </div>
         </Show>
       </dialog>
       <style>{`.display-settings-dialog {
   width: min(600px, 90vw);
   max-height: 90vh;
+  padding: 0;
+  /* the dialog is the drop zone: it must not scroll itself (its drop overlay would scroll away), .dialog-body does */
+  overflow: hidden;
+}
+
+.display-settings-dialog .dialog-body {
+  max-height: 90vh;
+  overflow-y: auto;
   padding: 16px;
+  box-sizing: border-box;
 }
 
 .display-settings-dialog .labelContainer {
@@ -358,6 +378,10 @@ export function DisplaySettingsDialog() {
 .display-settings-dialog button.upload {
   width: 100%;
   margin-top: 8px;
+}
+
+.display-settings-dialog .drop-hint {
+  text-align: center;
 }
 
 .display-settings-dialog input[type='file'] {

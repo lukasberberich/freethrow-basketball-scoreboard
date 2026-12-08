@@ -1,6 +1,7 @@
 import { createEffect, createSignal, For, Index, on, Show } from 'solid-js';
 import * as m from '../main';
 import { fileSrc } from '../uploadVersions';
+import { dropFiles } from '../dropFiles';
 import { LoadingSpinner } from './LoadingSpinner';
 import { DANGER_DIALOG_STYLE, openConfirmDialog } from './ConfirmDialog';
 
@@ -154,44 +155,48 @@ export function SoundboardSettingsDialog() {
             </Index>
           </div>
 
-          <label class="section">HOCHGELADENE SOUNDS</label>
-          <div class="sounds">
-            <Show when={availableSounds().length === 0}>
-              <div class="hint">Noch keine Sounds hochgeladen.</div>
-            </Show>
-            <For each={availableSounds()}>
-              {(sound) => (
-                <div class="sound">
-                  <button type="button" class="btn icon" title="Probehören" onClick={() => togglePreview(sound)}>
-                    {previewing() === m.soundFileName(sound) ? '⏹' : '⏵'}
-                  </button>
-                  <span class="file">{m.soundFileName(sound)}</span>
-                  <button
-                    type="button"
-                    class="remove"
-                    title="Sound entfernen"
-                    onClick={() => confirmDeleteSound(sound)}
-                  >
-                    ×
-                  </button>
+          {/* not the list itself as drop zone: it scrolls (see .drop-target in main.css) */}
+          <div class="sound-upload" data-drop-label="SOUND HOCHLADEN" {...dropFiles(() => uploadInput, loading)}>
+            <label class="section">HOCHGELADENE SOUNDS</label>
+            <div class="sounds">
+              <Show when={availableSounds().length === 0}>
+                <div class="hint">Noch keine Sounds hochgeladen.</div>
+              </Show>
+              <For each={availableSounds()}>
+                {(sound) => (
+                  <div class="sound">
+                    <button type="button" class="btn icon" title="Probehören" onClick={() => togglePreview(sound)}>
+                      {previewing() === m.soundFileName(sound) ? '⏹' : '⏵'}
+                    </button>
+                    <span class="file">{m.soundFileName(sound)}</span>
+                    <button
+                      type="button"
+                      class="remove"
+                      title="Sound entfernen"
+                      onClick={() => confirmDeleteSound(sound)}
+                    >
+                      ×
+                    </button>
+                  </div>
+                )}
+              </For>
+              <Show when={loading()}>
+                <div class="loading">
+                  <LoadingSpinner color="currentColor" size="24" />
                 </div>
-              )}
-            </For>
-            <Show when={loading()}>
-              <div class="loading">
-                <LoadingSpinner color="currentColor" size="24" />
-              </div>
-            </Show>
+              </Show>
+            </div>
+            <button type="button" class="btn upload" disabled={loading()} onClick={() => uploadInput.click()}>
+              SOUND HOCHLADEN
+            </button>
+            <div class="hint drop-hint">oder Sound hierher ziehen</div>
+            <input
+              type="file"
+              accept={m.SOUND_EXTENSIONS.map((e) => '.' + e).join(', ') + ', audio/*'}
+              ref={uploadInput}
+              onChange={() => uploadSound(uploadInput, setLoading)}
+            />
           </div>
-          <button type="button" class="btn upload" disabled={loading()} onClick={() => uploadInput.click()}>
-            SOUND HOCHLADEN
-          </button>
-          <input
-            type="file"
-            accept={m.SOUND_EXTENSIONS.map((e) => '.' + e).join(', ') + ', audio/*'}
-            ref={uploadInput}
-            onChange={() => uploadSound(uploadInput, setLoading)}
-          />
 
           <div class="actions">
             <button type="button" class="btn btn-sub" onClick={() => closeSoundboardSettingsDialog()}>
@@ -270,6 +275,22 @@ export function SoundboardSettingsDialog() {
 .soundboard-settings-dialog button.upload {
   width: 100%;
   margin-top: 8px;
+}
+
+.soundboard-settings-dialog .sound-upload {
+  /* room for the drop frame around list and button, without moving them */
+  margin: 12px -8px 0;
+  padding: 8px 8px 4px;
+  border-radius: 8px;
+}
+
+/* the 20px gap above the heading, now 12px margin + 8px padding */
+.soundboard-settings-dialog .sound-upload label.section {
+  margin-top: 0;
+}
+
+.soundboard-settings-dialog .drop-hint {
+  text-align: center;
 }
 
 .soundboard-settings-dialog input[type='file'] {

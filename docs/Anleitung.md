@@ -73,6 +73,12 @@ Controller vor dem Hochladen nach: "ERSETZEN" überschreibt die vorhandene Datei
 Dateien hoch (bzw. "ABBRECHEN", wenn es keine neuen gibt). Ein ersetztes Bild erscheint sofort auf allen offenen
 Anzeigen, ohne sie neu zu laden.
 
+Statt über den Knopf und den Datei-Explorer lassen sich Dateien auch einfach mit der Maus hineinziehen: auf die
+Sponsoren-Liste, in die Spalte eines Teams (Logos), auf den Dialog ANZEIGE-EINSTELLUNGEN (Hintergründe) oder in den
+Bereich HOCHGELADENE SOUNDS. Beim Darüberziehen legt sich eine farbige, gestrichelt umrandete Fläche über den Bereich;
+in der Mitte steht, was hochgeladen wird. In den Dialogen weist unter dem Knopf zum Hochladen ein kurzer Text darauf
+hin, bei den Sponsoren der Tooltip am Plus-Knopf.
+
 Hinweis: Windows zeigt beim ersten Start evtl. eine SmartScreen-Warnung ("Unbekannter Herausgeber"), weil das Programm
 nicht signiert ist: _Weitere Informationen_ → _Trotzdem ausführen_.
 
@@ -227,7 +233,7 @@ Bei der Liste der Sponsoren gibt es folgende Möglichkeiten der Interaktion:
   während Pausen und Timeouts aktiviert werden.
 - Stopp-Knopf: Mit dem Stopp-Knopf wird die Anzeige der Liste der Sponsoren gestoppt.
 - Plus-Knopf: Durch das Klicken des Plus-Knopfes öffnet sich der Datei-Explorer, in dem Bilder/Logos der Sponsoren
-  hochgeladen werden können. Es können mehrere Bilder auf einmal ausgewählt werden.
+  hochgeladen werden können. Es können mehrere Bilder auf einmal ausgewählt oder auf die Liste gezogen werden.
 - Stern-Knopf: Mit diesem Knopf kann der Sponsor als `Sponsor of the Day` ausgewählt werden. Dieser wird auf der Anzeige
   im unteren Bereich während des Spiels dauerhaft dargestellt. Zudem wird der Sponsor of the Day während des PREGAME
   Countdowns auf der Anzeige dargestellt. Ist kein Sponsor of the Day ausgewählt, laufen während des PREGAME Countdowns

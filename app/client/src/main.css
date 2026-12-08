@@ -26,7 +26,8 @@
   --neutral-active: #cdd1d6;
   --display-background: rgb(61, 61, 61); /* display and stream without background image (never overridden) */
   --surface: var(--display-background); /* dark base; panels in the controller and in dialogs */
-  --highlight: #05d0d6; /* focus and selection */
+  --highlight: #ffffff; /* focus and selection */
+  --on-highlight: #000000; /* text on --highlight */
   /* shared by all buttons, so the press feedback (transform/filter) is animated everywhere */
   --button-transition:
     color 0.15s ease-in-out, background-color 0.15s ease-in-out, border-color 0.15s ease-in-out,
@@ -247,6 +248,42 @@ dialog .btn {
 
 .hide {
   display: none;
+}
+
+/* Upload area while files are dragged over it (dropFiles.js): an overlay with a dashed frame over the whole area, with
+   data-drop-label a label in the middle that says what a drop does. Drop zones must not scroll themselves: the overlay
+   would scroll away with the content (a dialog as drop zone scrolls an inner element instead, see
+   DisplaySettingsDialog). */
+.drop-target:not(dialog) {
+  position: relative;
+}
+
+.drop-target::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border: 3px dashed var(--highlight);
+  border-radius: inherit;
+  background: color-mix(in srgb, var(--highlight) 50%, transparent);
+  pointer-events: none;
+}
+
+.drop-target[data-drop-label]::after {
+  content: attr(data-drop-label);
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 2;
+  padding: 8px 16px;
+  border-radius: 8px;
+  font-size: 1rem;
+  font-weight: bold;
+  white-space: nowrap;
+  color: var(--on-highlight);
+  background: var(--highlight);
+  pointer-events: none;
 }
 
 .fs-0-8 {

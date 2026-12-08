@@ -2,6 +2,7 @@ import { createEffect, createSignal, For, on, Show } from 'solid-js';
 import * as m from '../main';
 import { UPLOAD_IMAGE_ACCEPT } from '../images';
 import { fileSrc } from '../uploadVersions';
+import { dropFiles } from '../dropFiles';
 import { LoadingSpinner } from './LoadingSpinner';
 import { DANGER_DIALOG_STYLE, openConfirmDialog } from './ConfirmDialog';
 
@@ -80,7 +81,14 @@ export function TeamSettingsDialog() {
           <div class="teams">
             <For each={TEAMS}>
               {(team) => (
-                <section class="team">
+                <section
+                  class="team"
+                  data-drop-label={`LOGO FÜR ${team.title}`}
+                  {...dropFiles(
+                    () => uploadInputs[team.key],
+                    () => loading().home || loading().away,
+                  )}
+                >
                   <div class="team-title">{team.title}</div>
                   <div class="hint">{team.hint}</div>
 
@@ -153,6 +161,7 @@ export function TeamSettingsDialog() {
                   >
                     LOGO HOCHLADEN
                   </button>
+                  <div class="hint drop-hint">oder Bilder in diese Spalte ziehen</div>
                   <input
                     type="file"
                     accept={UPLOAD_IMAGE_ACCEPT}
@@ -322,6 +331,11 @@ export function TeamSettingsDialog() {
 
 .team-settings-dialog button.upload {
   margin-top: 4px;
+}
+
+.team-settings-dialog .drop-hint {
+  margin: 0;
+  text-align: center;
 }
 
 .team-settings-dialog input[type='file'] {

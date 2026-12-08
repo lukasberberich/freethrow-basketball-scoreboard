@@ -17,6 +17,7 @@ import { LoadingSpinner } from '../components/LoadingSpinner';
 import { NonFocusableButton } from '../components/NonFocusableButton';
 import { TeamLogo } from '../components/TeamLogo';
 import { fileSrc, updateUploadVersions } from '../uploadVersions';
+import { dropFiles, preventFileDropNavigation } from '../dropFiles';
 import ReconnectingWebSocket from 'reconnecting-websocket';
 import { getUploadImageTarget, scaleImage, UPLOAD_IMAGE_ACCEPT, UPLOAD_IMAGE_SIZE } from '../images';
 import {
@@ -156,6 +157,7 @@ export function Controller() {
     m.readValue(websocket, m.READ_ACTIONS.UPLOAD.AVAILABLE_SOUNDS);
 
     keypressListener();
+    preventFileDropNavigation();
   }
 
   websocket.onmessage = (event) => {
@@ -1200,7 +1202,12 @@ export function Controller() {
         </div>
 
         <TeamPanel side="right" team={rightTeam} />
-        <div id="sponsors" class="rs-4 cs-8">
+        <div
+          id="sponsors"
+          class="rs-4 cs-8"
+          data-drop-label="SPONSOREN HOCHLADEN"
+          {...dropFiles(() => uploadSponsorInput, sponsorsLoading)}
+        >
           <NonFocusableButton class="rs-4 c-1 fs-2" onClick={() => playSponsors()} label="&#x23F5;" />
 
           <NonFocusableButton class="rs-4 c-1 fs-2" onClick={() => stopSponsors()} label="&#x23F9;" />
@@ -1209,6 +1216,7 @@ export function Controller() {
             class="rs-4 c-1 fs-2"
             disabled={sponsorsLoading()}
             onClick={() => uploadSponsorInput.click()}
+            title="SPONSOREN HOCHLADEN (oder Bilder auf die Liste ziehen)"
             label="+"
           />
           <input

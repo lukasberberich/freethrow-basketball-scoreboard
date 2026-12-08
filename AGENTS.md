@@ -51,15 +51,15 @@ The root `package.json` only holds tooling (esbuild, the `node` binary for packa
   on. Reuse these classes instead of adding one-off styles.
 - **Colors**: palette as CSS variables in `:root` of [main.css](app/client/src/main.css): `--positive`, `--negative`,
   `--action` (each with `-hover` / `-active`), `--on-color` (text on them), `--neutral` (+ `-hover` / `-active`),
-  `--surface`, `--highlight`, `--display-background` (display/stream without background image, `m.NO_BACKGROUND_COLOR`).
-  Use these instead of literal colors (`.btn-add` / `.btn-sub` / `.btn-primary` are built on them). Inside the
-  controller's `#main` and in every `dialog`, `--surface` and `--neutral*` are overridden with tones mixed from the
-  controller's text color. Dialogs take the controller's colors: the Controller sets `--line-color`,
-  `--dialog-background` and `color-scheme` (`m.getColorScheme`) on `#main`, on the `.controller-dialogs` wrapper and on
-  the menu `#menu` (panel in the dialog style), and the `dialog` rules in main.css read them (background, text, borders,
-  inputs, neutral `.btn` as tiles, titles). So no literal grays or `white` in dialog styles; use `var(--dialog-border)`,
-  `var(--surface)`, `.hint` (opacity). Destructive confirm dialogs use `DANGER_DIALOG_STYLE` from `ConfirmDialog.jsx`.
-  View and Stream still use some literal colors (bonus red, possession arrow).
+  `--surface`, `--highlight` (`--on-highlight` = text on it), `--display-background` (display/stream without background
+  image, `m.NO_BACKGROUND_COLOR`). Use these instead of literal colors (`.btn-add` / `.btn-sub` / `.btn-primary` are
+  built on them). Inside the controller's `#main` and in every `dialog`, `--surface` and `--neutral*` are overridden
+  with tones mixed from the controller's text color. Dialogs take the controller's colors: the Controller sets
+  `--line-color`, `--dialog-background` and `color-scheme` (`m.getColorScheme`) on `#main`, on the `.controller-dialogs`
+  wrapper and on the menu `#menu` (panel in the dialog style), and the `dialog` rules in main.css read them (background,
+  text, borders, inputs, neutral `.btn` as tiles, titles). So no literal grays or `white` in dialog styles; use
+  `var(--dialog-border)`, `var(--surface)`, `.hint` (opacity). Destructive confirm dialogs use `DANGER_DIALOG_STYLE`
+  from `ConfirmDialog.jsx`. View and Stream still use some literal colors (bonus red, possession arrow).
 - **Formatting**: Prettier ([.prettierrc](.prettierrc)): single quotes, `printWidth: 120`, `proseWrap: always`.
 - **Code style**: always use braces for `if`, with the body on its own line, also for guard clauses. Never write a
   single-line `if (x) return;`. Prettier does not enforce this.
@@ -168,7 +168,11 @@ Every client opens a WebSocket to `ws://<host>:8080` and exchanges JSON messages
   `{ upload, filename, ok }` (`filename` as the client sent it); `UPLOAD.SPONSOR.ADD` is broadcast to the others only
   after the write. The controller uploads several selected files one after the other and waits for each answer
   (`createUploadTracker()` in [app/client/src/uploads.js](app/client/src/uploads.js): no answer within `UPLOAD_TIMEOUT`
-  = 30 s counts as failed); the loading animation runs until then, failures are shown in one alert. `uploadDir` is
+  = 30 s counts as failed); the loading animation runs until then, failures are shown in one alert. Drag & drop uses the
+  same path: `dropFiles(getInput, isDisabled)` ([dropFiles.js](app/client/src/dropFiles.js)) puts dropped files into the
+  upload's file input and fires its `change` (styling: `.drop-target` in main.css, optional `data-drop-label` = text in
+  the middle; a drop zone must not scroll itself, its overlay would scroll away); the Controller calls
+  `preventFileDropNavigation()` so a file dropped elsewhere does not make the browser leave the page. `uploadDir` is
   `data/uploads/` (git-ignored; packaged: `uploads/` next to the exe), also with `--dev`: the Vite dev server proxies
   `/logos/`, `/sponsors/`, `/backgrounds/` and `/sounds/` to the Node server ([app/vite.config.js](app/vite.config.js)).
   The upload folders (`UPLOAD_FOLDERS` in main.js) are served and listed (`READ.UPLOAD.AVAILABLE_*`) **only from
