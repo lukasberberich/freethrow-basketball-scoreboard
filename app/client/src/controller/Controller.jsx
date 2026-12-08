@@ -1401,7 +1401,9 @@ export function Controller() {
       <style>{`/* Panels instead of 1px lines: gaps, rounded corners and surfaces mixed from the controller's text color
    (slightly lighter on dark backgrounds, slightly darker on light ones). */
 #main {
-  /* palette overrides (see main.css): panels and neutral buttons follow the controller's text color */
+  /* palette overrides (see main.css): panels, neutral buttons and the highlight follow the controller's text color */
+  --highlight: var(--line-color, black);
+  --on-highlight: var(--dialog-background, white);
   --surface: color-mix(in srgb, var(--line-color, black) 7%, transparent);
   --neutral: color-mix(in srgb, var(--line-color, black) 12%, transparent);
   --neutral-hover: color-mix(in srgb, var(--line-color, black) 22%, transparent);
@@ -1647,6 +1649,8 @@ export function Controller() {
   right: 0;
   z-index: 10;
   /* palette from the controller's text color, like #main and the dialogs */
+  --highlight: var(--line-color, black);
+  --on-highlight: var(--dialog-background, white);
   --neutral: color-mix(in srgb, var(--line-color, black) 12%, transparent);
   --neutral-hover: color-mix(in srgb, var(--line-color, black) 22%, transparent);
   --neutral-active: color-mix(in srgb, var(--line-color, black) 30%, transparent);

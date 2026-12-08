@@ -54,12 +54,14 @@ The root `package.json` only holds tooling (esbuild, the `node` binary for packa
   `--surface`, `--highlight` (`--on-highlight` = text on it), `--display-background` (display/stream without background
   image, `m.NO_BACKGROUND_COLOR`). Use these instead of literal colors (`.btn-add` / `.btn-sub` / `.btn-primary` are
   built on them). Inside the controller's `#main` and in every `dialog`, `--surface` and `--neutral*` are overridden
-  with tones mixed from the controller's text color. Dialogs take the controller's colors: the Controller sets
-  `--line-color`, `--dialog-background` and `color-scheme` (`m.getColorScheme`) on `#main`, on the `.controller-dialogs`
-  wrapper and on the menu `#menu` (panel in the dialog style), and the `dialog` rules in main.css read them (background,
-  text, borders, inputs, neutral `.btn` as tiles, titles). So no literal grays or `white` in dialog styles; use
-  `var(--dialog-border)`, `var(--surface)`, `.hint` (opacity). Destructive confirm dialogs use `DANGER_DIALOG_STYLE`
-  from `ConfirmDialog.jsx`. View and Stream still use some literal colors (bonus red, possession arrow).
+  with tones mixed from the controller's text color, and `--highlight` is the text color itself (`--on-highlight` its
+  background color; Bootstrap's button focus shadow is built from `--highlight`). Dialogs take the controller's colors:
+  the Controller sets `--line-color`, `--dialog-background` and `color-scheme` (`m.getColorScheme`) on `#main`, on the
+  `.controller-dialogs` wrapper and on the menu `#menu` (panel in the dialog style), and the `dialog` rules in main.css
+  read them (background, text, borders, inputs, neutral `.btn` as tiles, titles). So no literal grays or `white` in
+  dialog styles; use `var(--dialog-border)`, `var(--surface)`, `.hint` (opacity). Destructive confirm dialogs use
+  `DANGER_DIALOG_STYLE` from `ConfirmDialog.jsx`. View and Stream still use some literal colors (bonus red, possession
+  arrow).
 - **Formatting**: Prettier ([.prettierrc](.prettierrc)): single quotes, `printWidth: 120`, `proseWrap: always`.
 - **Code style**: always use braces for `if`, with the body on its own line, also for guard clauses. Never write a
   single-line `if (x) return;`. Prettier does not enforce this.
