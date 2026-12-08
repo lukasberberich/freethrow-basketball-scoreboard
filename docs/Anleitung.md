@@ -28,6 +28,7 @@ und Entwicklung stehen in der [README](../README.md).
       - [Soundboard-Einstellungen](#soundboard-einstellungen)
       - [Spielzeit-Einstellungen](#spielzeit-einstellungen)
       - [Verlängerung ansetzen](#verlängerung-ansetzen)
+      - [Anleitung](#anleitung)
       - [Reset Game](#reset-game)
   - [Anzeige](#anzeige)
     - [Pregame](#pregame)
@@ -259,6 +260,7 @@ Das Dropdown-Menü bietet folgende Möglichkeiten:
 - [Soundboard-Knöpfe benennen und Sounds hochladen](#soundboard-einstellungen)
 - [Spielzeit-Einstellungen](#spielzeit-einstellungen)
 - [Verlängerung ansetzen](#verlängerung-ansetzen)
+- [Diese Anleitung öffnen](#anleitung)
 - [Spiel zurücksetzen](#reset-game)
 
 #### Team-Einstellungen
@@ -383,6 +385,11 @@ Normalerweise wird er nicht gebraucht, weil bei Unentschieden automatisch nachge
 
 Eine Verlängerung kann nur nach der letzten Periode, bei abgelaufener Gameclock und gleichem Score beider Teams
 angesetzt werden.
+
+#### Anleitung
+
+Öffnet diese Anleitung in einem neuen Tab (`http://<Rechner>:3000/doc`, auch über die Startseite erreichbar). Der
+Controller läuft im alten Tab weiter.
 
 #### Reset Game
 

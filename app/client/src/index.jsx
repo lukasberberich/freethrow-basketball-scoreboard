@@ -7,6 +7,7 @@ import { App } from './App';
 import { Controller } from './controller/Controller';
 import { View } from './view/View';
 import { Stream } from './stream/Stream';
+import { Manual } from './manual/Manual';
 
 const root = document.getElementById('root');
 
@@ -23,6 +24,7 @@ render(
       <Route path="/controller" component={Controller} />
       <Route path="/view" component={View} />
       <Route path="/stream" component={Stream} />
+      <Route path="/doc" component={Manual} />
     </Router>
   ),
   root,

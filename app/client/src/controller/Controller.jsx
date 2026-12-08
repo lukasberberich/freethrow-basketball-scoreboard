@@ -1371,6 +1371,10 @@ export function Controller() {
           <a href="#" onClick={() => startOvertime()}>
             VERLÄNGERUNG ANSETZEN
           </a>
+          {/* new tab: leaving the controller would stop its clocks */}
+          <a href="/doc" target="_blank" rel="noopener">
+            ANLEITUNG
+          </a>
           <a
             href="#"
             id="menu-reset"

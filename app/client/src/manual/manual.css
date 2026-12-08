@@ -1,0 +1,91 @@
+/* MANUAL (/doc): docs/Anleitung.md as a readable page (dark, narrow column), not on the 12×12 grid.
+   Only used by Manual.jsx; the background is the display's dark gray from main.css. */
+.manual-page {
+  min-height: 100vh;
+  background: var(--display-background);
+  color: #ececec;
+  /* dark scrollbars and form controls */
+  color-scheme: dark;
+}
+
+.manual {
+  --manual-border: color-mix(in srgb, currentColor 20%, transparent);
+  --manual-panel: color-mix(in srgb, currentColor 10%, transparent);
+  max-width: 60rem;
+  margin: 0 auto;
+  padding: 1.5rem 1.5rem 4rem;
+  line-height: 1.55;
+  overflow-wrap: break-word;
+}
+
+.manual h1,
+.manual h2 {
+  padding-bottom: 0.3em;
+  border-bottom: 1px solid var(--manual-border);
+}
+
+.manual h1,
+.manual h2,
+.manual h3,
+.manual h4 {
+  margin: 1.5em 0 0.6em;
+  line-height: 1.25;
+  /* jumps from the table of contents: keep some space above the heading */
+  scroll-margin-top: 1rem;
+}
+
+.manual a {
+  /* --action is too dark on the dark background */
+  color: color-mix(in srgb, var(--action) 55%, white);
+}
+
+.manual img {
+  max-width: 100%;
+  border: 1px solid var(--manual-border);
+  border-radius: 6px;
+}
+
+.manual code {
+  padding: 0.1em 0.35em;
+  border-radius: 4px;
+  background: var(--manual-panel);
+  font-size: 0.9em;
+}
+
+.manual pre {
+  padding: 1em;
+  overflow-x: auto;
+  border-radius: 6px;
+  background: var(--manual-panel);
+}
+
+.manual pre code {
+  padding: 0;
+  background: none;
+}
+
+.manual table {
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
+  border-collapse: collapse;
+}
+
+.manual th,
+.manual td {
+  padding: 0.4em 0.8em;
+  border: 1px solid var(--manual-border);
+  text-align: left;
+}
+
+.manual blockquote {
+  margin: 1em 0;
+  padding: 0 1em;
+  border-left: 4px solid var(--manual-border);
+  opacity: 0.85;
+}
+
+.manual hr {
+  border: 0;
+  border-top: 1px solid var(--manual-border);
+}

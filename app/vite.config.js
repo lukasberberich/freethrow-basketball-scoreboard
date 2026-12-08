@@ -1,9 +1,11 @@
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vite';
 import solidPlugin from 'vite-plugin-solid';
+import { markdownHtml } from './markdown.js';
 // import devtools from 'solid-devtools/vite';
 
 const appDir = fileURLToPath(new URL('.', import.meta.url));
+const repoDir = fileURLToPath(new URL('..', import.meta.url));
 
 export default defineConfig({
   // the client (index.html, src/, public/) lives in client/, the server in server/
@@ -15,11 +17,17 @@ export default defineConfig({
     */
     // devtools(),
     solidPlugin(),
+    // `import html from '.../file.md?html'`: the manual (docs/Anleitung.md) as HTML, rendered at build time
+    markdownHtml({ repoDir }),
   ],
   server: {
     port: 4200,
     // listen on IPv4 and IPv6; otherwise Node may bind only [::1] and devcontainer port forwarding (127.0.0.1) fails
     host: true,
+    // the manual and its screenshots live in docs/, outside the app package (Vite only allows app/ by default)
+    fs: {
+      allow: [appDir, fileURLToPath(new URL('../docs', import.meta.url))],
+    },
     // Uploads live in data/uploads, which only the Node server serves.
     // 127.0.0.1, not localhost: the Node server binds IPv4 only.
     proxy: {

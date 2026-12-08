@@ -7,14 +7,17 @@ export function App() {
       <Title>Scoreboard</Title>
       <div class="main">
         <div class="rs-4 cs-12"></div>
-        <a class="rs-4 cs-4" href="/controller">
+        <a class="rs-6 cs-6" href="/controller">
           CONTROLLER
         </a>
-        <a class="rs-4 cs-4" href="/view">
+        <a class="rs-6 cs-6" href="/view">
           VIEW
         </a>
-        <a class="rs-4 cs-4" href="/stream">
+        <a class="rs-6 cs-6" href="/stream">
           STREAM
+        </a>
+        <a class="rs-6 cs-6" href="/doc">
+          ANLEITUNG
         </a>
       </div>
     </MetaProvider>

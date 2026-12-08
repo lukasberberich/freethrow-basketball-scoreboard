@@ -12,7 +12,8 @@ opens three different frontends:
 | `/controller` | [app/client/src/controller/Controller.jsx](app/client/src/controller/Controller.jsx) | Operator UI: score, fouls, timeouts, clocks, sponsors, sounds, settings                   |
 | `/view`       | [app/client/src/view/View.jsx](app/client/src/view/View.jsx)                         | Full-screen display for fans on the gym TV (read-only)                                    |
 | `/stream`     | [app/client/src/stream/Stream.jsx](app/client/src/stream/Stream.jsx)                 | Compact score bar (`height: 10vw`) for overlays in a live stream (read-only), no sponsors |
-| `/`           | [app/client/src/App.jsx](app/client/src/App.jsx)                                     | Landing page with links to the three above                                                |
+| `/doc`        | [app/client/src/manual/Manual.jsx](app/client/src/manual/Manual.jsx)                 | The manual (docs/Anleitung.md) as HTML, see "Manual page"                                 |
+| `/`           | [app/client/src/App.jsx](app/client/src/App.jsx)                                     | Landing page with links to the four above                                                 |
 
 The user-facing manual is in German ([docs/Anleitung.md](docs/Anleitung.md)). [README.md](README.md) is the (German)
 project page for GitHub: short description, installation, technical overview. Keep features in the manual and
@@ -48,7 +49,9 @@ The root `package.json` only holds tooling (esbuild, the `node` binary for packa
   JS/JSX, not TypeScript. `reconnecting-websocket` handles the socket.
 - **Styling**: global CSS in [app/client/src/main.css](app/client/src/main.css). Layout is a 12×12 CSS grid (`.main`)
   with utility classes: `rs-N` = row span, `cs-N` = column span, `fs-N` = font size, plus `center`, `stretch`, and so
-  on. Reuse these classes instead of adding one-off styles.
+  on. Reuse these classes instead of adding one-off styles. Exception: a page that uses none of the shared classes (only
+  the palette) keeps its styles in its own file next to the component, e.g.
+  [manual/manual.css](app/client/src/manual/manual.css) for `/doc`.
 - **Colors**: palette as CSS variables in `:root` of [main.css](app/client/src/main.css): `--positive`, `--negative`,
   `--action` (each with `-hover` / `-active`), `--on-color` (text on them), `--neutral` (+ `-hover` / `-active`),
   `--surface`, `--highlight` (`--on-highlight` = text on it), `--display-background` (display/stream without background
@@ -344,6 +347,22 @@ components.
   file. Versioned URLs are cached for good (`immutable`), unversioned ones revalidated (`no-cache` + 304).
 - No default logo or background is bundled: without a logo the basketball SVG is shown (see "Logos"), without a
   background plain dark gray (see `config.json`).
+
+### Manual page (`/doc`)
+
+[docs/Anleitung.md](docs/Anleitung.md) stays the only source; it is rendered to HTML **at build time** by the Vite
+plugin `markdownHtml()` in [app/markdown.js](app/markdown.js) (tested in `markdown.test.js`):
+`import html from '.../Anleitung.md?html'` gives a plain HTML string, `Manual.jsx` shows it with `innerHTML` (styles:
+`.manual` in [manual.css](app/client/src/manual/manual.css), next to the component). `marked` and
+`marked-gfm-heading-id` are devDependencies only, nothing of them is bundled.
+
+- Heading ids follow GitHub (`github-slugger`), so the manual's table of contents works on GitHub and on `/doc`. The
+  test checks that every `#anchor` of the manual has its heading, so a renamed heading needs its links updated.
+- Relative image paths become Vite asset imports (hashed in `app/dist/assets`, so they are in the release). Relative
+  links to other repository files (e.g. `../README.md`) point to the file on GitHub (`REPO_FILE_URL`).
+- `docs/` is outside the Vite root: the dev server allows it via `server.fs.allow` in
+  [app/vite.config.js](app/vite.config.js).
+- The controller menu opens `/doc` in a new tab (`target="_blank"`): leaving the controller would stop its clocks.
 
 ## Known gotchas
 

@@ -8,13 +8,14 @@
 **Free open-source basketball scoreboard for clubs**
 
 FreeThrow ist eine kostenlose Open-Source-Anzeigetafel für Basketball-Heimspiele von Vereinen. Sie läuft komplett lokal
-auf einem Laptop am Kampfgericht: Ein kleiner Node-Server stellt im Browser drei Oberflächen bereit:
+auf einem Laptop am Kampfgericht: Ein kleiner Node-Server stellt im Browser drei Oberflächen und die Anleitung bereit:
 
 | Route         | Zweck                                                                                                |
 | ------------- | ---------------------------------------------------------------------------------------------------- |
 | `/controller` | Bedienung am Kampfgericht: Punkte, Fouls, Timeouts, Spieluhr, Buzzer, Sponsoren, Soundboard          |
 | `/view`       | Vollbild-Anzeige für die Zuschauer auf dem Hallen-TV (nur lesend)                                    |
 | `/stream`     | kompakte Score-Leiste als Overlay für einen Live-Stream, z.B. als Browser-Quelle in OBS (nur lesend) |
+| `/doc`        | die [Anleitung](docs/Anleitung.md) als Webseite (auch offline)                                       |
 
 ![Controller](docs/img/anleitung_img/controller.png)
 
@@ -125,7 +126,8 @@ vertrauenswürdige Geräte freigeben.
 
 - **Server**: Node.js ohne Framework, [`ws`](https://github.com/websockets/ws) für WebSockets, `node:sqlite` zum
   Speichern. Keine nativen Abhängigkeiten, damit die portable Version als einzelne Datei funktioniert.
-- **Client**: [SolidJS](https://www.solidjs.com) mit Vite, reines JavaScript.
+- **Client**: [SolidJS](https://www.solidjs.com) mit Vite, reines JavaScript. Die Anleitung (`docs/Anleitung.md`) wird
+  beim Build mit [marked](https://marked.js.org) zu HTML und ist unter `/doc` Teil des Clients.
 - **Kommunikation**: Alle Oberflächen sind per WebSocket mit dem Server verbunden. Der Controller enthält die Spiellogik
   (Uhren, Perioden, Buzzer) und schickt jede Änderung an den Server, der sie speichert und an Anzeige und Stream
   weitergibt.
