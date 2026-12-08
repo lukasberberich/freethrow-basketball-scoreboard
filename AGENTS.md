@@ -331,8 +331,11 @@ components.
 - `POSESSION_ARROW` is a **direction** on the court, `'left' | 'right' | ''` from the controller's perspective, not a
   team: swapping the teams in the controller does not change it. ("Posession" is spelled this way throughout the code;
   keep it consistent.)
-- Image filenames may carry a cache-busting `?<timestamp>` suffix on the client (`m.refreshFileName`). Strip it with
-  `m.displayFileName` before sending to the server.
+- Uploaded files are always plain file names (signals, lists, DB, messages). Build their URLs only with `fileSrc()`
+  ([uploadVersions.js](app/client/src/uploadVersions.js)) or, in pure functions, `uploadSrc(folder, name, versions)`: it
+  appends the file's version (`?v=<mtime>`). The server sends all versions on `READ.UPLOAD.VERSIONS` and broadcasts
+  `UPLOAD.VERSIONS` to **all** clients (also the sender) after every upload or delete, so open pages reload a replaced
+  file. Versioned URLs are cached for good (`immutable`), unversioned ones revalidated (`no-cache` + 304).
 - No default logo or background is bundled: without a logo the basketball SVG is shown (see "Logos"), without a
   background plain dark gray (see `config.json`).
 

@@ -1,4 +1,5 @@
 import { onMount } from 'solid-js';
+import { fileSrc } from '../uploadVersions';
 
 /**
  *
@@ -28,5 +29,5 @@ export function SponsorImage(props) {
       iterations: Infinity,
     });
   });
-  return <div style={{ 'background-image': `url('/sponsors/${props.file}')` }} ref={el}></div>;
+  return <div style={{ 'background-image': `url('${fileSrc('sponsors', props.file)}')` }} ref={el}></div>;
 }

@@ -10,7 +10,15 @@ import { ACTIONS, READ_ACTIONS, GAMETIME_DB_KEY } from '../shared/actions.js';
 import { resolvePaths } from './paths.js';
 import { isAllowedOrigin } from './security.js';
 import { safeFileName } from '../shared/filenames.js';
-import { decodeUpload, isUploadAction, uploadResult } from './uploads.js';
+import {
+  decodeUpload,
+  fileVersion,
+  isNotModified,
+  isUploadAction,
+  readUploadVersions,
+  uploadCacheHeaders,
+  uploadResult,
+} from './uploads.js';
 import { emptySoundboard, isSoundFile, normalizeSoundboard, soundboardAfterDelete } from '../shared/soundboard.js';
 
 // ISDEVMODE
@@ -222,7 +230,8 @@ const server = http.createServer((req, res) => {
   var ext = path.extname(q.pathname);
   var file = path.join(staticDir, ext == '' ? '/index.html' : q.pathname);
   if (ext != '' && UPLOAD_FOLDERS.some((folder) => q.pathname.startsWith('/' + folder + '/'))) {
-    file = path.join(uploadDir, q.pathname);
+    serveUpload(req, res, path.join(uploadDir, q.pathname), q.search);
+    return;
   }
   fs.readFile(file, function (err, data) {
     if (err) {
@@ -234,6 +243,32 @@ const server = http.createServer((req, res) => {
     return res.end();
   });
 });
+
+/**
+ * Serves an uploaded file with cache headers (uploads.js): versioned URLs (?v=) are cached for good, others are
+ * revalidated with If-Modified-Since.
+ */
+function serveUpload(req, res, file, search) {
+  fs.stat(file, (statError, stats) => {
+    if (statError || !stats.isFile()) {
+      res.writeHead(404, { 'Content-Type': 'text/html' });
+      return res.end('404 Not Found');
+    }
+    const headers = uploadCacheHeaders(search, stats.mtimeMs);
+    if (isNotModified(stats.mtimeMs, req.headers['if-modified-since'])) {
+      res.writeHead(304, headers);
+      return res.end();
+    }
+    fs.readFile(file, (readError, data) => {
+      if (readError) {
+        res.writeHead(404, { 'Content-Type': 'text/html' });
+        return res.end('404 Not Found');
+      }
+      res.writeHead(200, { ...headers, 'Content-Type': mime.lookup(file) });
+      res.end(data);
+    });
+  });
+}
 
 server.listen(port, hostname, () => {
   console.log(`
@@ -283,6 +318,7 @@ function handleMessage(ws, message) {
     const filename = safeFileName(object.filename);
     if (filename) {
       removeFromFS(path.join(soundDir, filename));
+      broadcastVersion('sounds', filename, null, object.time);
       // buttons with this sound get none; the sending controller does the same locally
       const soundboard = soundboardAfterDelete(config.soundboard, filename);
       if (JSON.stringify(soundboard) !== JSON.stringify(normalizeSoundboard(config.soundboard))) {
@@ -298,6 +334,7 @@ function handleMessage(ws, message) {
     const filename = safeFileName(object.filename);
     if (filename) {
       removeFromFS(path.join(backgroundDir, filename));
+      broadcastVersion('backgrounds', filename, null, object.time);
       if (filename === config.defaultBackground) {
         saveConfig({ defaultBackground: null });
         sendToWebsockets(ws, { action: ACTIONS.CONFIG.DEFAULT_BACKGROUND, value: null, time: object.time });
@@ -311,6 +348,7 @@ function handleMessage(ws, message) {
     const filename = safeFileName(object.filename);
     if (filename) {
       removeFromFS(path.join(uploadDir, 'logos', filename));
+      broadcastVersion('logos', filename, null, object.time);
       // a team using the logo gets none (basketball SVG); the sending controller does the same locally
       if (filename === config.homeLogo) {
         saveConfig({ homeLogo: null });
@@ -358,8 +396,22 @@ function handleMessage(ws, message) {
     const filename = safeFileName(object.filename);
     if (filename) {
       removeFromFS(path.join(uploadDir, 'sponsors', filename));
+      broadcastVersion('sponsors', filename, null, object.time);
       sendToWebsockets(ws, { ...object, value: filename, filename });
     }
+    return;
+  }
+
+  if (object.action === READ_ACTIONS.UPLOAD.VERSIONS) {
+    const reply = {
+      action: ACTIONS.UPLOAD.VERSIONS,
+      value: readUploadVersions(uploadDir, UPLOAD_FOLDERS),
+      time: object.time,
+    };
+    if (isDevMode) {
+      console.log('OUT: ', reply);
+    }
+    ws.send(JSON.stringify(reply));
     return;
   }
 
@@ -550,8 +602,11 @@ function handleUpload(ws, object) {
   fs.promises
     .mkdir(path.dirname(filepath), { recursive: true })
     .then(() => fs.promises.writeFile(filepath, upload.data))
+    .then(() => fs.promises.stat(filepath))
     .then(
-      () => {
+      (stats) => {
+        // first the new version (all clients reload the file), then the answer to the uploading controller
+        broadcastVersion(upload.folder, upload.filename, fileVersion(stats), object.time);
         reply();
         if (object.action === ACTIONS.UPLOAD.SPONSOR.ADD) {
           sendToWebsockets(ws, { action: object.action, time: object.time, filename: upload.filename });
@@ -560,6 +615,22 @@ function handleUpload(ws, object) {
       (error) => reply(error),
     )
     .catch((error) => console.error('Fehler nach dem Hochladen von ' + object.filename + ':', error));
+}
+
+/**
+ * Tells all clients (also the sender) the new version of an uploaded file (null = deleted): its URL changes, so open
+ * pages load the new file (client uploads.js, uploadSrc).
+ */
+function broadcastVersion(folder, filename, version, time) {
+  const object = { action: ACTIONS.UPLOAD.VERSIONS, value: { [`${folder}/${filename}`]: version }, time };
+  if (isDevMode) {
+    console.log('OUT: ', object);
+  }
+  wss.clients.forEach((client) => {
+    if (client.readyState === WebSocket.OPEN) {
+      client.send(JSON.stringify(object));
+    }
+  });
 }
 
 function removeFromFS(filepath) {

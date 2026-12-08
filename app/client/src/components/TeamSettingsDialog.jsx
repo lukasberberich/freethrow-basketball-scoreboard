@@ -1,6 +1,7 @@
 import { createEffect, createSignal, For, on, Show } from 'solid-js';
 import * as m from '../main';
 import { UPLOAD_IMAGE_ACCEPT } from '../images';
+import { fileSrc } from '../uploadVersions';
 import { LoadingSpinner } from './LoadingSpinner';
 import { DANGER_DIALOG_STYLE, openConfirmDialog } from './ConfirmDialog';
 
@@ -42,13 +43,12 @@ function closeTeamSettingsDialog() {
 
 /** Deletes right away (not only on "Übernehmen"); a team that has the logo selected in the dialog gets none. */
 function confirmDeleteLogo(logo) {
-  const filename = m.displayFileName(logo);
   openConfirmDialog(
-    `LOGO "${filename}" WIRKLICH ENTFERNEN?`,
+    `LOGO "${logo}" WIRKLICH ENTFERNEN?`,
     () => {
       deleteLogo(logo);
       for (const team of TEAMS) {
-        setTeamValue(team.key, 'logo', m.logoAfterDelete(teams()[team.key].logo, filename));
+        setTeamValue(team.key, 'logo', m.logoAfterDelete(teams()[team.key].logo, logo));
       }
     },
     DANGER_DIALOG_STYLE,
@@ -61,7 +61,7 @@ function setTeamValue(team, key, value) {
 
 /** logo null = the "KEIN LOGO" tile. */
 function isSelectedLogo(team, logo) {
-  return m.displayFileName(m.normalizeLogo(teams()[team].logo)) === m.displayFileName(m.normalizeLogo(logo));
+  return m.normalizeLogo(teams()[team].logo) === m.normalizeLogo(logo);
 }
 
 export function TeamSettingsDialog() {
@@ -122,10 +122,10 @@ export function TeamSettingsDialog() {
                             type="button"
                             class="logo"
                             classList={{ selected: isSelectedLogo(team.key, logo) }}
-                            title={m.displayFileName(logo)}
+                            title={logo}
                             onClick={() => setTeamValue(team.key, 'logo', logo)}
                           >
-                            <img src={'/logos/' + logo} alt={m.displayFileName(logo)} />
+                            <img src={fileSrc('logos', logo)} alt={logo} />
                           </button>
                           <button
                             type="button"

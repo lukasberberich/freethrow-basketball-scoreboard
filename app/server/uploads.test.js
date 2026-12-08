@@ -1,6 +1,17 @@
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { ACTIONS } from '../shared/actions.js';
-import { decodeUpload, isUploadAction, uploadResult } from './uploads.js';
+import {
+  decodeUpload,
+  fileVersion,
+  isNotModified,
+  isUploadAction,
+  readUploadVersions,
+  uploadCacheHeaders,
+  uploadResult,
+} from './uploads.js';
 
 const PNG = 'data:image/png;base64,' + Buffer.from('png-bytes').toString('base64');
 
@@ -104,5 +115,59 @@ describe('uploadResult', () => {
   it('reports a failure', () => {
     const result = uploadResult({ action: ACTIONS.UPLOAD.SOUND }, new Error('disk full'));
     expect(result.value).toEqual({ upload: ACTIONS.UPLOAD.SOUND, filename: '', ok: false });
+  });
+});
+
+describe('readUploadVersions', () => {
+  it('lists every file of the upload folders with its mtime, without hidden files and missing folders', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'uploads-'));
+    try {
+      fs.mkdirSync(path.join(dir, 'logos'));
+      fs.mkdirSync(path.join(dir, 'logos', 'subfolder'));
+      fs.writeFileSync(path.join(dir, 'logos', 'a.png'), 'a');
+      fs.writeFileSync(path.join(dir, 'logos', '.hidden'), 'x');
+      const mtime = new Date('2026-12-05T10:00:00.250Z');
+      fs.utimesSync(path.join(dir, 'logos', 'a.png'), mtime, mtime);
+      expect(readUploadVersions(dir, ['logos', 'sponsors'])).toEqual({ 'logos/a.png': mtime.getTime() });
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
+
+describe('fileVersion', () => {
+  it('is the mtime in whole ms', () => {
+    expect(fileVersion({ mtimeMs: 1733245200000.6 })).toBe(1733245200001);
+  });
+});
+
+describe('uploadCacheHeaders', () => {
+  const mtime = Date.parse('2026-12-05T10:00:00Z');
+
+  it('caches versioned URLs for good', () => {
+    expect(uploadCacheHeaders('?v=123', mtime)).toEqual({
+      'Cache-Control': 'public, max-age=31536000, immutable',
+      'Last-Modified': 'Sat, 05 Dec 2026 10:00:00 GMT',
+    });
+  });
+
+  it('makes the browser ask every time without a version', () => {
+    expect(uploadCacheHeaders('', mtime)['Cache-Control']).toBe('no-cache');
+    expect(uploadCacheHeaders('?123', mtime)['Cache-Control']).toBe('no-cache');
+  });
+});
+
+describe('isNotModified', () => {
+  const mtime = Date.parse('2026-12-05T10:00:00.700Z');
+
+  it('is true if the browser has this second or later (Last-Modified has whole seconds)', () => {
+    expect(isNotModified(mtime, 'Sat, 05 Dec 2026 10:00:00 GMT')).toBe(true);
+    expect(isNotModified(mtime, 'Sat, 05 Dec 2026 10:05:00 GMT')).toBe(true);
+  });
+
+  it('is false for an older copy or without a valid header', () => {
+    expect(isNotModified(mtime, 'Sat, 05 Dec 2026 09:59:59 GMT')).toBe(false);
+    expect(isNotModified(mtime, undefined)).toBe(false);
+    expect(isNotModified(mtime, 'gestern')).toBe(false);
   });
 });

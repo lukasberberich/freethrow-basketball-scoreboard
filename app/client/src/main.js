@@ -4,6 +4,8 @@ export { ACTIONS, READ_ACTIONS, GAMETIME_DB_KEY } from '../../shared/actions.js'
 export * from '../../shared/soundboard.js';
 export { safeFileName } from '../../shared/filenames.js';
 
+import { uploadSrc } from './uploads.js';
+
 /**
  *
  * @param {WebSocket} ws
@@ -108,21 +110,24 @@ function double0(number) {
   return number < 10 ? '0' + number : number.toString();
 }
 
-/**
- *
- * @param {Function} getBackground
- * @param {Function} getTextColor
- * @returns
- */
 /** Display without background image (main.css). Not --surface: the controller and its dialogs override that. */
 export const NO_BACKGROUND_COLOR = 'var(--display-background)';
 
-export function getMainStyle(getBackground, getTextColor, additionalStyles = {}) {
+/**
+ * Style of /view, /stream and the display preview: background image (or plain dark gray) and text color.
+ *
+ * @param {Function} getBackground file name in backgrounds/ or ''
+ * @param {Function} getTextColor
+ * @param {object} [additionalStyles]
+ * @param {Record<string, number>} [versions] file versions, see uploadSrc
+ */
+export function getMainStyle(getBackground, getTextColor, additionalStyles = {}, versions = {}) {
   const style = { ...additionalStyles };
   // no background image (none chosen, or the file is missing): plain dark gray
   style.background = NO_BACKGROUND_COLOR;
   if (getBackground()) {
-    style.background = `${NO_BACKGROUND_COLOR} center / cover no-repeat url("/backgrounds/${getBackground()}")`;
+    const url = uploadSrc('backgrounds', getBackground(), versions);
+    style.background = `${NO_BACKGROUND_COLOR} center / cover no-repeat url("${url}")`;
   }
 
   style.color = getTextColor() ?? '#000000';
@@ -173,8 +178,7 @@ export function normalizeLogo(value) {
 }
 
 /**
- * A team's logo after `deleted` (file name) was deleted: null (no logo) if it was that file, else unchanged. Compares
- * without the cache-busting suffix.
+ * A team's logo after `deleted` (file name) was deleted: null (no logo) if it was that file, else unchanged.
  *
  * @param {string | null} logo
  * @param {string} deleted
@@ -182,18 +186,19 @@ export function normalizeLogo(value) {
  */
 export function logoAfterDelete(logo, deleted) {
   const file = normalizeLogo(logo);
-  return file && displayFileName(file) === displayFileName(deleted) ? null : logo;
+  return file && file === deleted ? null : logo;
 }
 
 /**
- * Image URL of a team logo: the uploaded file, or the basketball SVG without a logo.
+ * Image URL of a team logo: the uploaded file (with its version, see uploadSrc), or the basketball SVG without a logo.
  *
- * @param {string | null | undefined} logo file name in logos/ (may carry a `?<timestamp>` suffix)
+ * @param {string | null | undefined} logo file name in logos/
+ * @param {Record<string, number>} [versions]
  * @returns {string}
  */
-export function getLogoSrc(logo) {
+export function getLogoSrc(logo, versions = {}) {
   const file = normalizeLogo(logo);
-  return file ? '/logos/' + file : BASKETBALL_LOGO_URL;
+  return file ? uploadSrc('logos', file, versions) : BASKETBALL_LOGO_URL;
 }
 
 /** Black or white, whichever is more readable on the given '#rrggbb' background. */
@@ -230,14 +235,6 @@ export function getLeftTeam(controllerSwapped, displayMirrored) {
 
 export function otherTeam(team) {
   return team === 'home' ? 'away' : 'home';
-}
-
-export function displayFileName(f) {
-  return f ? f.split('?')[0] : f;
-}
-
-export function refreshFileName(f) {
-  return f.split('?')[0] + '?' + new Date().valueOf();
 }
 
 /**

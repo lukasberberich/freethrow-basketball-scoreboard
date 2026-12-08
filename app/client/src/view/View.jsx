@@ -4,6 +4,7 @@ import { TeamLogo } from '../components/TeamLogo';
 import * as m from '../main';
 import * as g from '../gametime';
 import { SponsorImage } from '../components/SponsorImage';
+import { fileSrc, uploadVersions } from '../uploadVersions';
 
 export function View() {
   return (
@@ -23,6 +24,8 @@ export function View() {
               style={m.getMainStyle(
                 () => state.display.background,
                 () => state.display.textColor,
+                {},
+                uploadVersions(),
               )}
             >
               <Show when={state.time.period > 0}>
@@ -138,7 +141,7 @@ export function View() {
                     <div class="rs-2 cs-12" style="position: relative">
                       <Show when={state.sponsors.sponsorOfTheDay}>
                         <div
-                          style={`opacity: 1; background-image: url('/sponsors/${state.sponsors.sponsorOfTheDay}')`}
+                          style={`opacity: 1; background-image: url('${fileSrc('sponsors', state.sponsors.sponsorOfTheDay)}')`}
                           id="sponsor-of-the-day"
                         ></div>
                       </Show>
@@ -253,7 +256,7 @@ export function View() {
                   <span class="center rs-2 cs-12 fs-5 font-bold">SPONSOR OF THE DAY</span>
                   <div class="rs-6 cs-12" style="position: relative">
                     <div
-                      style={`opacity: 1; background-image: url('/sponsors/${state.sponsors.sponsorOfTheDay}')`}
+                      style={`opacity: 1; background-image: url('${fileSrc('sponsors', state.sponsors.sponsorOfTheDay)}')`}
                       id="sponsor-of-the-day"
                     ></div>
                   </div>

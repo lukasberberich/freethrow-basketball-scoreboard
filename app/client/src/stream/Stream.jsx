@@ -4,6 +4,7 @@ import { TeamLogo } from '../components/TeamLogo';
 import * as m from '../main';
 import * as g from '../gametime';
 import { SponsorImage } from '../components/SponsorImage';
+import { fileSrc, uploadVersions } from '../uploadVersions';
 
 // TODO: Was macht man mit den Sponsoren?
 export function Stream() {
@@ -18,6 +19,7 @@ export function Stream() {
               () => state.display.background,
               () => state.display.textColor,
               { height: '10vw' },
+              uploadVersions(),
             )}
           >
             <Show when={state.time.period > 0}>
@@ -149,13 +151,15 @@ export function Stream() {
                   </Show>
                 </span> */}
                 <Show when={!state.sponsors.sponsorsPlaying}>
-                  <span class="center fs-4 rs-4 cs-12">{g.getPeriodDisplay(state.gameSettings, state.time.period)}</span>
+                  <span class="center fs-4 rs-4 cs-12">
+                    {g.getPeriodDisplay(state.gameSettings, state.time.period)}
+                  </span>
                 </Show>
                 <Show when={!state.sponsors.sponsorsPlaying}>
                   <div class="rs-2 cs-12" style="position: relative">
                     <Show when={state.sponsors.sponsorOfTheDay}>
                       <div
-                        style={`opacity: 1; background-image: url('/sponsors/${state.sponsors.sponsorOfTheDay}')`}
+                        style={`opacity: 1; background-image: url('${fileSrc('sponsors', state.sponsors.sponsorOfTheDay)}')`}
                         id="sponsor-of-the-day"
                       ></div>
                     </Show>

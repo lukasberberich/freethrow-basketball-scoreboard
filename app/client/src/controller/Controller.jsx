@@ -16,6 +16,7 @@ import { MetaProvider, Title } from '@solidjs/meta';
 import { LoadingSpinner } from '../components/LoadingSpinner';
 import { NonFocusableButton } from '../components/NonFocusableButton';
 import { TeamLogo } from '../components/TeamLogo';
+import { fileSrc, updateUploadVersions } from '../uploadVersions';
 import ReconnectingWebSocket from 'reconnecting-websocket';
 import { getUploadImageTarget, scaleImage, UPLOAD_IMAGE_ACCEPT, UPLOAD_IMAGE_SIZE } from '../images';
 import {
@@ -131,6 +132,7 @@ export function Controller() {
     m.readValue(websocket, m.READ_ACTIONS.HOME.TOL);
     m.readValue(websocket, m.READ_ACTIONS.AWAY.TOL);
 
+    m.readValue(websocket, m.READ_ACTIONS.UPLOAD.VERSIONS);
     m.readValue(websocket, m.READ_ACTIONS.UPLOAD.AVAILABLE_LOGOS);
     m.readValue(websocket, m.READ_ACTIONS.CONFIG.HOME_LOGO);
     m.readValue(websocket, m.READ_ACTIONS.AWAY.LOGO);
@@ -160,6 +162,9 @@ export function Controller() {
     var { action, value, time } = JSON.parse(event.data);
 
     switch (action) {
+      case m.ACTIONS.UPLOAD.VERSIONS:
+        updateUploadVersions(value);
+        break;
       case m.ACTIONS.UPLOAD.RESULT:
         uploadTracker.handleResult(value);
         break;
@@ -326,11 +331,9 @@ export function Controller() {
     createEffect(on(awayFouls, (v) => sendValue(m.ACTIONS.AWAY.FOULS, v), { defer: true }));
 
     // no logo = '' on the wire (null would be stored as 'null' in the DB)
-    createEffect(
-      on(homeLogo, (v) => sendValue(m.ACTIONS.CONFIG.HOME_LOGO, m.displayFileName(v) || ''), { defer: true }),
-    );
-    createEffect(on(awayLogo, (v) => sendValue(m.ACTIONS.AWAY.LOGO, m.displayFileName(v) || ''), { defer: true }));
-    createEffect(on(background, (v) => sendValue(m.ACTIONS.DISPLAY.BACKGROUND, m.displayFileName(v)), { defer: true }));
+    createEffect(on(homeLogo, (v) => sendValue(m.ACTIONS.CONFIG.HOME_LOGO, v || ''), { defer: true }));
+    createEffect(on(awayLogo, (v) => sendValue(m.ACTIONS.AWAY.LOGO, v || ''), { defer: true }));
+    createEffect(on(background, (v) => sendValue(m.ACTIONS.DISPLAY.BACKGROUND, v), { defer: true }));
     createEffect(on(textColor, (v) => sendValue(m.ACTIONS.CONFIG.DISPLAY_TEXT_COLOR, v), { defer: true }));
     createEffect(on(displayMirrored, (v) => sendValue(m.ACTIONS.CONFIG.DISPLAY_MIRRORED, v), { defer: true }));
     createEffect(on(controllerSwapped, (v) => sendValue(m.ACTIONS.CONFIG.CONTROLLER_SWAPPED, v), { defer: true }));
@@ -344,7 +347,7 @@ export function Controller() {
     createEffect(on(homeColor, (v) => sendValue(m.ACTIONS.CONFIG.HOME_COLOR, v), { defer: true }));
     createEffect(on(awayColor, (v) => sendValue(m.ACTIONS.AWAY.COLOR, v), { defer: true }));
     createEffect(
-      on(sponsorOfTheDay, (v) => sendValue(m.ACTIONS.DISPLAY.SPONSOR_OF_THE_DAY, m.displayFileName(v)), {
+      on(sponsorOfTheDay, (v) => sendValue(m.ACTIONS.DISPLAY.SPONSOR_OF_THE_DAY, v), {
         defer: true,
       }),
     );
@@ -441,8 +444,8 @@ export function Controller() {
   }
 
   /**
-   * `onUploaded(filename)` gets the stored name (with cache-busting suffix) of every uploaded logo, e.g. to select it in
-   * the dialog (the last one stays selected).
+   * `onUploaded(filename)` gets the stored name of every uploaded logo, e.g. to select it in the dialog (the last one
+   * stays selected).
    */
   function uploadLogo(input, setLoading, onUploaded = (f) => {}) {
     uploadImages(
@@ -450,19 +453,17 @@ export function Controller() {
       m.ACTIONS.UPLOAD.LOGO,
       availableLogos(),
       (filename) => {
-        const logos = addUploadedFiles(availableLogos(), [filename]);
-        setAvailableLogos(logos);
-        onUploaded(logos[logos.length - 1]);
+        setAvailableLogos(addUploadedFiles(availableLogos(), [filename]));
+        onUploaded(filename);
       },
       setLoading,
     );
   }
 
   /** Deletes an uploaded logo right away; a team using it gets none (basketball SVG). The server does the same. */
-  function deleteLogo(f) {
-    const filename = m.displayFileName(f);
+  function deleteLogo(filename) {
     m.sendValue(websocket, { action: m.ACTIONS.UPLOAD.LOGO_DELETE, value: filename, filename });
-    setAvailableLogos(availableLogos().filter((l) => m.displayFileName(l) !== filename));
+    setAvailableLogos(availableLogos().filter((l) => l !== filename));
     setHomeLogo(m.logoAfterDelete(homeLogo(), filename));
     setAwayLogo(m.logoAfterDelete(awayLogo(), filename));
   }
@@ -478,8 +479,8 @@ export function Controller() {
   }
 
   /**
-   * Uploads backgrounds. `onUploaded(filename)` gets the stored name (with cache-busting suffix) of every uploaded
-   * background (the last one stays selected).
+   * Uploads backgrounds. `onUploaded(filename)` gets the stored name of every uploaded background (the last one stays
+   * selected). A replaced background on the displays reloads there by its new version (UPLOAD.VERSIONS).
    */
   function uploadBackground(input, setLoading, onUploaded = (f) => {}) {
     uploadImages(
@@ -487,14 +488,8 @@ export function Controller() {
       m.ACTIONS.UPLOAD.BACKGROUND,
       availableBackgrounds(),
       (filename) => {
-        const backgrounds = addUploadedFiles(availableBackgrounds(), [filename]);
-        const refreshed = backgrounds[backgrounds.length - 1];
-        setAvailableBackgrounds(backgrounds);
-        // a file with the same name was replaced and is on the displays: reload it
-        if (m.displayFileName(background()) === filename) {
-          setBackground(refreshed);
-        }
-        onUploaded(refreshed);
+        setAvailableBackgrounds(addUploadedFiles(availableBackgrounds(), [filename]));
+        onUploaded(filename);
       },
       setLoading,
     );
@@ -504,14 +499,13 @@ export function Controller() {
    * Deletes an uploaded background. If it is the default, there is no default anymore (the server updates its config).
    * If it is on the displays, they fall back to the default background (or none).
    */
-  function deleteBackground(f) {
-    const filename = m.displayFileName(f);
+  function deleteBackground(filename) {
     m.sendValue(websocket, { action: m.ACTIONS.UPLOAD.BACKGROUND_DELETE, value: filename, filename });
-    setAvailableBackgrounds(availableBackgrounds().filter((b) => m.displayFileName(b) !== filename));
+    setAvailableBackgrounds(availableBackgrounds().filter((b) => b !== filename));
     if (defaultBackground() === filename) {
       setDefaultBackground(null);
     }
-    if (m.displayFileName(background()) === filename) {
+    if (background() === filename) {
       setBackground(defaultBackground() ?? '');
     }
   }
@@ -551,11 +545,10 @@ export function Controller() {
           return;
         }
         setAvailableSounds([...availableSounds().filter((s) => s !== filename), filename].sort());
-        // a file with the same name was replaced: load it again on the next click
+        // a file with the same name was replaced: stop the old one; the next click loads the new version
         soundboard().forEach((slot, i) => {
           if (slot.sound === filename) {
             stopSound(i);
-            soundboardAudios[i] = null;
           }
         });
         onUploaded(filename);
@@ -586,12 +579,15 @@ export function Controller() {
       return null;
     }
     let audio = soundboardAudios[index];
-    if (!audio || audio.dataset.sound !== sound) {
+    const src = fileSrc('sounds', sound);
+    // a new sound, or the file was replaced (new version, see uploadSrc): load it again
+    if (!audio || audio.dataset.src !== src) {
       if (audio) {
         audio.pause();
       }
-      audio = new Audio('/sounds/' + encodeURIComponent(sound) + '?' + Date.now());
+      audio = new Audio(src);
       audio.dataset.sound = sound;
+      audio.dataset.src = src;
       audio.onended = () => setPlayingSounds(playingSounds().filter((i) => i !== index));
       audio.onpause = audio.onended;
       soundboardAudios[index] = audio;
@@ -686,10 +682,10 @@ export function Controller() {
   function deleteSponsor(f) {
     m.sendValue(websocket, {
       action: m.ACTIONS.UPLOAD.SPONSOR.DELETE,
-      value: m.displayFileName(f),
-      filename: m.displayFileName(f),
+      value: f,
+      filename: f,
     });
-    if (sponsorOfTheDay() === m.displayFileName(f)) {
+    if (sponsorOfTheDay() === f) {
       setSponsorOfTheDay(null);
     }
     setSponsorsList(sponsorsList().filter((s) => s !== f));
@@ -1002,7 +998,7 @@ export function Controller() {
 
     const logo = (
       <div class="points-logo center r-1 cs-4">
-        <TeamLogo logo={t().logo() && m.refreshFileName(t().logo())} alt={t().label} />
+        <TeamLogo logo={t().logo()} alt={t().label} />
       </div>
     );
     const points = (
@@ -1232,16 +1228,12 @@ export function Controller() {
             >
               {(f) => (
                 <div class="rs-1 cs-1" value={f}>
-                  <img src={'/sponsors/' + f} />
-                  <span>{m.displayFileName(f)}</span>
+                  <img src={fileSrc('sponsors', f)} />
+                  <span>{f}</span>
                   <Show
-                    when={sponsorOfTheDay() === m.displayFileName(f)}
+                    when={sponsorOfTheDay() === f}
                     fallback={
-                      <NonFocusableButton
-                        class="font-bold"
-                        onClick={() => setSponsorOfTheDay(m.displayFileName(f))}
-                        label="&#x2606;"
-                      />
+                      <NonFocusableButton class="font-bold" onClick={() => setSponsorOfTheDay(f)} label="&#x2606;" />
                     }
                   >
                     <NonFocusableButton class="font-bold" onClick={() => setSponsorOfTheDay(null)} label="&#x2605;" />

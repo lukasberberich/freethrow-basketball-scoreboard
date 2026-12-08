@@ -1,6 +1,7 @@
 import { createEffect, createSignal, For, on, Show } from 'solid-js';
 import * as m from '../main';
 import { UPLOAD_IMAGE_ACCEPT } from '../images';
+import { fileSrc, uploadVersions } from '../uploadVersions';
 import { LoadingSpinner } from './LoadingSpinner';
 import { DANGER_DIALOG_STYLE, openConfirmDialog } from './ConfirmDialog';
 
@@ -50,16 +51,15 @@ export function openDisplaySettingsDialog(
   setOpen(true);
 }
 
-function confirmDeleteBackground(item) {
-  const filename = m.displayFileName(item);
+function confirmDeleteBackground(filename) {
   openConfirmDialog(
     `HINTERGRUND "${filename}" WIRKLICH ENTFERNEN?`,
     () => {
-      deleteBackground(item);
+      deleteBackground(filename);
       if (selectedDefault() === filename) {
         setSelectedDefault(null);
       }
-      if (m.displayFileName(selectedBackground()) === filename) {
+      if (selectedBackground() === filename) {
         setSelectedBackground(selectedDefault() ?? '');
       }
     },
@@ -105,7 +105,7 @@ export function DisplaySettingsDialog() {
           </label>
 
           {/* team sides like on the display (m.getLeftTeam: follows the controller, swapped when mirrored) */}
-          <div class="preview" style={m.getMainStyle(selectedBackground, selectedTextColor)}>
+          <div class="preview" style={m.getMainStyle(selectedBackground, selectedTextColor, {}, uploadVersions())}>
             <span>{previewLeftTeam() === 'home' ? 'HEIM' : 'GAST'}</span>
             <span class="preview-score">{previewLeftTeam() === 'home' ? '42 : 38' : '38 : 42'}</span>
             <span>{previewLeftTeam() === 'home' ? 'GAST' : 'HEIM'}</span>
@@ -139,16 +139,16 @@ export function DisplaySettingsDialog() {
               {(item) => (
                 <div
                   class="option"
-                  classList={{ selected: m.displayFileName(item) === m.displayFileName(selectedBackground()) }}
+                  classList={{ selected: item === selectedBackground() }}
                   onClick={() => setSelectedBackground(item)}
                 >
-                  <img src={'/backgrounds/' + item} />
-                  <span class="option-name">{m.displayFileName(item)}</span>
+                  <img src={fileSrc('backgrounds', item)} />
+                  <span class="option-name">{item}</span>
                   <label class="default-toggle" onClick={(e) => e.stopPropagation()}>
                     <input
                       type="checkbox"
-                      checked={selectedDefault() === m.displayFileName(item)}
-                      onChange={(e) => setSelectedDefault(e.currentTarget.checked ? m.displayFileName(item) : null)}
+                      checked={selectedDefault() === item}
+                      onChange={(e) => setSelectedDefault(e.currentTarget.checked ? item : null)}
                     />
                     STANDARD
                   </label>

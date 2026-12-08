@@ -1,7 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   BASKETBALL_LOGO_URL,
-  displayFileName,
   getColorScheme,
   getContrastTextColor,
   getLeftTeam,
@@ -93,17 +92,9 @@ describe('getNewTimerToStart', () => {
   });
 });
 
-describe('displayFileName', () => {
-  it('strips the cache-busting suffix', () => {
-    expect(displayFileName('logos/team.png?1733245200000')).toBe('logos/team.png');
-    expect(displayFileName('logos/team.png')).toBe('logos/team.png');
-  });
-});
-
 describe('normalizeLogo', () => {
   it('keeps a file name', () => {
     expect(normalizeLogo('team.png')).toBe('team.png');
-    expect(normalizeLogo('team.png?1733245200000')).toBe('team.png?1733245200000');
   });
 
   it('maps every form of "no logo" to null', () => {
@@ -114,21 +105,22 @@ describe('normalizeLogo', () => {
 });
 
 describe('logoAfterDelete', () => {
-  it('removes the deleted logo, also with a cache-busting suffix', () => {
+  it('removes the deleted logo', () => {
     expect(logoAfterDelete('team.png', 'team.png')).toBeNull();
-    expect(logoAfterDelete('team.png?1733245200000', 'team.png')).toBeNull();
   });
 
   it('keeps another logo or no logo', () => {
-    expect(logoAfterDelete('other.png?1733245200000', 'team.png')).toBe('other.png?1733245200000');
+    expect(logoAfterDelete('other.png', 'team.png')).toBe('other.png');
     expect(logoAfterDelete(null, 'team.png')).toBeNull();
     expect(logoAfterDelete('', 'team.png')).toBe('');
   });
 });
 
 describe('getLogoSrc', () => {
-  it('points to the uploaded logo', () => {
-    expect(getLogoSrc('team.png?1733245200000')).toBe('/logos/team.png?1733245200000');
+  it('points to the uploaded logo, with its version if known', () => {
+    expect(getLogoSrc('team.png')).toBe('/logos/team.png');
+    expect(getLogoSrc('team.png', { 'logos/team.png': 1733245200000 })).toBe('/logos/team.png?v=1733245200000');
+    expect(getLogoSrc('team.png', { 'sponsors/team.png': 5 })).toBe('/logos/team.png');
   });
 
   it('shows the basketball SVG without a logo', () => {
@@ -198,5 +190,20 @@ describe('getMainStyle', () => {
         () => null,
       ).background,
     ).toBe('var(--display-background) center / cover no-repeat url("/backgrounds/hall.jpg")');
+  });
+
+  it('loads the background with its version', () => {
+    expect(
+      getMainStyle(
+        () => 'hall.jpg',
+        () => null,
+        { height: '10vw' },
+        { 'backgrounds/hall.jpg': 42 },
+      ),
+    ).toEqual({
+      height: '10vw',
+      background: 'var(--display-background) center / cover no-repeat url("/backgrounds/hall.jpg?v=42")',
+      color: '#000000',
+    });
   });
 });

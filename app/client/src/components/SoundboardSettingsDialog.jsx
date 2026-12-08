@@ -1,5 +1,6 @@
 import { createEffect, createSignal, For, Index, on, Show } from 'solid-js';
 import * as m from '../main';
+import { fileSrc } from '../uploadVersions';
 import { LoadingSpinner } from './LoadingSpinner';
 import { DANGER_DIALOG_STYLE, openConfirmDialog } from './ConfirmDialog';
 
@@ -60,7 +61,7 @@ function togglePreview(sound) {
   if (!file || wasPlaying) {
     return;
   }
-  previewAudio = new Audio('/sounds/' + encodeURIComponent(file) + '?' + Date.now());
+  previewAudio = new Audio(fileSrc('sounds', file));
   previewAudio.onended = () => stopPreview();
   setPreviewing(file);
   previewAudio.play().catch(() => stopPreview());

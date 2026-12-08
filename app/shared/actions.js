@@ -20,6 +20,8 @@ export const ACTIONS = {
     SOUND_DELETE: 'UPLOAD.SOUND.DELETE',
     // server -> uploading client only: { upload: action, filename, ok } once the file is stored (server/uploads.js)
     RESULT: 'UPLOAD.RESULT',
+    // server -> all clients: { '<folder>/<file>': version } (file mtime in ms, null = deleted), see client uploads.js
+    VERSIONS: 'UPLOAD.VERSIONS',
   },
   // home name, logo and color: persistent defaults in config.json (CONFIG.HOME_*)
   HOME: {
@@ -105,6 +107,7 @@ export const READ_ACTIONS = {
     AVAILABLE_SPONSORS: 'READ.UPLOAD.AVAILABLE_SPONSORS',
     AVAILABLE_BACKGROUNDS: 'READ.UPLOAD.AVAILABLE_BACKGROUNDS',
     AVAILABLE_SOUNDS: 'READ.UPLOAD.AVAILABLE_SOUNDS',
+    VERSIONS: 'READ.UPLOAD.VERSIONS',
   },
   POSESSION_ARROW: 'READ.POSESSION_ARROW',
   DISPLAY: {

@@ -70,8 +70,8 @@ als JPG exportiert werden.
 
 Gibt es eine Datei mit demselben Namen schon (auch nach dem Umbenennen, z. B. `logo.svg` → `logo.png`), fragt der
 Controller vor dem Hochladen nach: "ERSETZEN" überschreibt die vorhandene Datei, "ÜBERSPRINGEN" lädt nur die neuen
-Dateien hoch (bzw. "ABBRECHEN", wenn es keine neuen gibt). Nach dem Ersetzen zeigt ein Browser ggf noch kurz das alte
-Bild.
+Dateien hoch (bzw. "ABBRECHEN", wenn es keine neuen gibt). Ein ersetztes Bild erscheint sofort auf allen offenen
+Anzeigen, ohne sie neu zu laden.
 
 Hinweis: Windows zeigt beim ersten Start evtl. eine SmartScreen-Warnung ("Unbekannter Herausgeber"), weil das Programm
 nicht signiert ist: _Weitere Informationen_ → _Trotzdem ausführen_.

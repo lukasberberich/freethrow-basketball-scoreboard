@@ -1,3 +1,5 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { ACTIONS } from '../shared/actions.js';
 import { isSoundFile } from '../shared/soundboard.js';
 import { safeFileName } from '../shared/filenames.js';
@@ -56,4 +58,60 @@ export function uploadResult(upload, error) {
     value: { upload: upload.action, filename: String(upload.filename ?? ''), ok: !error },
     time: new Date().toISOString(),
   };
+}
+
+/** Version of a file: its mtime in ms (changes whenever the file is written). */
+export function fileVersion(stats) {
+  return Math.round(stats.mtimeMs);
+}
+
+/**
+ * Versions of all uploaded files, for READ.UPLOAD.VERSIONS: '<folder>/<file>' -> fileVersion. Hidden files and missing
+ * folders are skipped.
+ *
+ * @param {string} uploadDir
+ * @param {string[]} folders
+ * @returns {Record<string, number>}
+ */
+export function readUploadVersions(uploadDir, folders) {
+  const versions = {};
+  for (const folder of folders) {
+    const folderPath = path.join(uploadDir, folder);
+    if (!fs.existsSync(folderPath)) {
+      continue;
+    }
+    for (const file of fs.readdirSync(folderPath)) {
+      const stats = fs.statSync(path.join(folderPath, file));
+      if (!file.startsWith('.') && stats.isFile()) {
+        versions[`${folder}/${file}`] = fileVersion(stats);
+      }
+    }
+  }
+  return versions;
+}
+
+/**
+ * HTTP headers for a file in an upload folder. With `?v=` (the client's versioned URL) the content of that URL never
+ * changes, so the browser may keep it for good; without, it must ask every time (answered with 304 if unchanged, see
+ * isNotModified).
+ *
+ * @param {string} search query of the request URL, e.g. '?v=1733245200000'
+ * @param {number} mtimeMs
+ */
+export function uploadCacheHeaders(search, mtimeMs) {
+  return {
+    'Cache-Control': new URLSearchParams(search).has('v') ? 'public, max-age=31536000, immutable' : 'no-cache',
+    'Last-Modified': new Date(mtimeMs).toUTCString(),
+  };
+}
+
+/**
+ * Whether the browser's copy (If-Modified-Since) is still current. Last-Modified has whole seconds only.
+ *
+ * @param {number} mtimeMs
+ * @param {string | undefined} ifModifiedSince request header
+ */
+export function isNotModified(mtimeMs, ifModifiedSince) {
+  const since = Date.parse(ifModifiedSince ?? '');
+  return !Number.isNaN(since) && Math.floor(mtimeMs / 1000) * 1000 <= since;
 }

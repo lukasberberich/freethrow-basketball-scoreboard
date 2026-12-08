@@ -1,5 +1,3 @@
-import { displayFileName } from './main.js';
-
 /** How long (ms) the controller waits for the server's UPLOAD.RESULT before it counts an upload as failed. */
 export const UPLOAD_TIMEOUT = 30_000;
 
@@ -68,17 +66,49 @@ export function readFileAsDataUrl(file) {
 }
 
 /**
- * List of uploaded files after an upload: entries with the same name as an uploaded file are replaced, the uploaded
- * files are appended in upload order, all with a fresh cache-busting suffix (a file with the same name was overwritten).
+ * List of uploaded files after an upload: the uploaded files are appended in upload order, files with the same name
+ * (overwritten on the server) are not listed twice. The changed image shows through its new version (uploadSrc).
  *
- * @param {string[]} list current file names (may carry a `?<timestamp>` suffix)
- * @param {string[]} filenames uploaded file names (without suffix)
- * @param {number} [timestamp] cache-busting suffix
+ * @param {string[]} list current file names
+ * @param {string[]} filenames uploaded file names
  * @returns {string[]}
  */
-export function addUploadedFiles(list, filenames, timestamp = new Date().valueOf()) {
-  const names = new Set(filenames.map(displayFileName));
-  return [...list.filter((f) => !names.has(displayFileName(f))), ...[...names].map((f) => f + '?' + timestamp)];
+export function addUploadedFiles(list, filenames) {
+  const names = new Set(filenames);
+  return [...list.filter((f) => !names.has(f)), ...names];
+}
+
+/**
+ * URL of an uploaded file, with its version (file mtime from the server, see UPLOAD.VERSIONS) as `?v=`: the URL changes
+ * when the file is replaced, so open pages load the new file and the browser may cache every version for good.
+ *
+ * @param {string} folder 'logos' | 'sponsors' | 'backgrounds' | 'sounds'
+ * @param {string} name file name
+ * @param {Record<string, number>} [versions] '<folder>/<name>' -> version
+ * @returns {string}
+ */
+export function uploadSrc(folder, name, versions = {}) {
+  const version = versions[`${folder}/${name}`];
+  return `/${folder}/${encodeURIComponent(name)}` + (version ? `?v=${version}` : '');
+}
+
+/**
+ * Versions after an UPLOAD.VERSIONS message (all files on load, single files after an upload or delete).
+ *
+ * @param {Record<string, number>} versions
+ * @param {Record<string, number | null>} update null = file deleted
+ * @returns {Record<string, number>}
+ */
+export function mergeVersions(versions, update) {
+  const merged = { ...versions };
+  for (const [key, version] of Object.entries(update ?? {})) {
+    if (version == null) {
+      delete merged[key];
+    } else {
+      merged[key] = version;
+    }
+  }
+  return merged;
 }
 
 /**
@@ -86,11 +116,11 @@ export function addUploadedFiles(list, filenames, timestamp = new Date().valueOf
  * selection (e.g. `logo.svg` and `logo.png` are both stored as `logo.png`).
  *
  * @param {(string | null)[]} filenames names the files are stored under, in upload order (null = unusable, is skipped)
- * @param {string[]} list file names already uploaded (may carry a `?<timestamp>` suffix)
+ * @param {string[]} list file names already uploaded
  * @returns {boolean[]} per file
  */
 export function getOverwrites(filenames, list) {
-  const taken = new Set(list.map(displayFileName));
+  const taken = new Set(list);
   return filenames.map((filename) => {
     if (!filename) {
       return false;

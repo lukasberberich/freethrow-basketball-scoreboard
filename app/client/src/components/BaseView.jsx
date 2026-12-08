@@ -2,6 +2,7 @@ import { createStore } from 'solid-js/store';
 import * as m from '../main';
 import * as g from '../gametime';
 import ReconnectingWebSocket from 'reconnecting-websocket';
+import { updateUploadVersions } from '../uploadVersions';
 
 export function BaseView(props) {
   let [state, setState] = createStore({
@@ -23,6 +24,8 @@ export function BaseView(props) {
   websocket.onopen = () => init();
 
   function init() {
+    // first the file versions, so logos, background and sponsors load with their versioned URL right away
+    m.readValue(websocket, m.READ_ACTIONS.UPLOAD.VERSIONS);
     m.readValue(websocket, m.READ_ACTIONS.HOME.POINTS);
     m.readValue(websocket, m.READ_ACTIONS.AWAY.POINTS);
     m.readValue(websocket, m.READ_ACTIONS.HOME.FOULS);
@@ -48,6 +51,9 @@ export function BaseView(props) {
     var { action, value, time, filename } = JSON.parse(event.data);
 
     switch (action) {
+      case m.ACTIONS.UPLOAD.VERSIONS:
+        updateUploadVersions(value);
+        break;
       case m.ACTIONS.HOME.POINTS:
         setFieldAnimate(
           state.home.points,
@@ -93,10 +99,10 @@ export function BaseView(props) {
         break;
       case m.ACTIONS.CONFIG.HOME_LOGO:
         // null = no logo: TeamLogo shows the basketball SVG
-        setState('home', 'logo', m.normalizeLogo(value) && m.refreshFileName(m.normalizeLogo(value)));
+        setState('home', 'logo', m.normalizeLogo(value));
         break;
       case m.ACTIONS.AWAY.LOGO:
-        setState('away', 'logo', m.normalizeLogo(value) && m.refreshFileName(m.normalizeLogo(value)));
+        setState('away', 'logo', m.normalizeLogo(value));
         break;
       case m.ACTIONS.HOME.FOULS:
         setState('home', 'fouls', Number(value));
@@ -120,7 +126,7 @@ export function BaseView(props) {
         setState('display', 'controllerSwapped', value === true);
         break;
       case m.ACTIONS.DISPLAY.BACKGROUND:
-        setState('display', 'background', value ? m.refreshFileName(value) : '');
+        setState('display', 'background', value || '');
         break;
       case m.ACTIONS.CONFIG.DISPLAY_TEXT_COLOR:
         setState('display', 'textColor', value);
@@ -135,17 +141,15 @@ export function BaseView(props) {
         setState('sponsors', 'sponsorsPlaying', false);
         break;
       case m.ACTIONS.UPLOAD.SPONSOR.ADD:
-        var newSponsors = shuffleArray([
-          ...state.sponsors.list.filter((s) => m.displayFileName(s) !== filename),
-          m.refreshFileName(filename),
-        ]);
+        // a replaced sponsor is not listed twice; its new version (UPLOAD.VERSIONS) reloads the image
+        var newSponsors = shuffleArray([...state.sponsors.list.filter((s) => s !== filename), filename]);
         // For rerendering all components in For-Loop
         setState('sponsors', 'list', []);
         setState('sponsors', 'list', newSponsors);
         break;
       case m.ACTIONS.UPLOAD.SPONSOR.DELETE:
-        var newSponsors = state.sponsors.list.filter((s) => m.displayFileName(s) !== filename);
-        if (state.sponsors.sponsorOfTheDay === m.displayFileName(filename)) {
+        var newSponsors = state.sponsors.list.filter((s) => s !== filename);
+        if (state.sponsors.sponsorOfTheDay === filename) {
           setState('sponsors', 'sponsorOfTheDay', null);
         }
         // For rerendering all components in For-Loop
@@ -153,7 +157,7 @@ export function BaseView(props) {
         setState('sponsors', 'list', newSponsors);
         break;
       case m.READ_ACTIONS.UPLOAD.AVAILABLE_SPONSORS:
-        setState('sponsors', 'list', shuffleArray(value.map((v) => m.refreshFileName(v))));
+        setState('sponsors', 'list', shuffleArray(value));
         break;
     }
   };
