@@ -2,11 +2,13 @@
  * Builds a portable scoreboard folder per platform as a Node "Single Executable Application" (SEA):
  *
  *   release/scoreboard-<platform>/
- *     scoreboard(.exe)          server (main.js + ws + mime-types, bundled with esbuild) inside a Node binary
- *     public/                   the built client (app/dist)
- *     Start_Scoreboard.bat|.sh  starts the server with --host and opens controller + view in the browser
- *     LICENSE                   GPL-3.0 text (must accompany every distributed copy)
- *     THIRD_PARTY_LICENSES.txt  licenses of Node.js and the npm packages inside the executable and public/
+ *     freethrow-scoreboard(.exe)  server (main.js + ws + mime-types, bundled with esbuild) inside a Node binary;
+ *                                 started without arguments it listens in the network and opens controller + view in
+ *                                 the browser (app/server/startup.js). Windows: with the favicon as icon and our
+ *                                 version info.
+ *     public/                     the built client (app/dist)
+ *     LICENSE                     GPL-3.0 text (must accompany every distributed copy)
+ *     THIRD_PARTY_LICENSES.txt    licenses of Node.js and the npm packages inside the executable and public/
  *
  * db/ and uploads/ are created next to the executable on first start.
  *
@@ -24,14 +26,16 @@ const cacheDir = path.join(buildDir, 'node-cache');
 const releaseDir = path.join(root, 'release');
 const appDir = path.join(root, 'app');
 const clientDist = path.join(appDir, 'dist');
+// icon of freethrow-scoreboard.exe in the Explorer (16 to 256 px)
+const windowsIcon = path.join(appDir, 'client', 'public', 'favicon.ico');
 
 // `node --build-sea` only works with a base binary of exactly the Node version that runs it, so the target binaries
 // use this version too. Requires Node >= 25.5 (`npm run package` uses the `node` npm dependency).
 const nodeVersion = process.version;
 
 const TARGETS = {
-  win: { dir: 'scoreboard-win-x64', exe: 'scoreboard.exe' },
-  linux: { dir: 'scoreboard-linux-x64', exe: 'scoreboard' },
+  win: { dir: 'scoreboard-win-x64', exe: 'freethrow-scoreboard.exe' },
+  linux: { dir: 'scoreboard-linux-x64', exe: 'freethrow-scoreboard' },
 };
 
 async function main() {
@@ -63,8 +67,8 @@ async function main() {
   const thirdPartyLicenses = path.join(buildDir, 'THIRD_PARTY_LICENSES.txt');
   fs.writeFileSync(thirdPartyLicenses, await getThirdPartyLicenses());
 
-  // 3. Per target: build the executable from the bundle and a Node binary, copy client files and the licenses, write
-  //    start script.
+  // 3. Per target: build the executable from the bundle and a Node binary (Windows: with our icon and version info),
+  //    copy client files and the licenses.
   for (const name of targets) {
     const target = TARGETS[name];
     const outDir = path.join(releaseDir, target.dir);
@@ -73,11 +77,12 @@ async function main() {
 
     // https://nodejs.org/api/single-executable-applications.html
     const seaConfig = path.join(buildDir, `sea-config-${name}.json`);
+    const nodeBinary = await getNodeBinary(name);
     fs.writeFileSync(
       seaConfig,
       JSON.stringify({
         main: bundle,
-        executable: await getNodeBinary(name),
+        executable: name === 'win' ? brandWindowsBinary(nodeBinary) : nodeBinary,
         output: path.join(outDir, target.exe),
         disableExperimentalSEAWarning: true,
         // the code cache is platform specific; we build for other platforms too
@@ -89,7 +94,6 @@ async function main() {
     fs.cpSync(clientDist, path.join(outDir, 'public'), { recursive: true });
     fs.copyFileSync(path.join(root, 'LICENSE'), path.join(outDir, 'LICENSE'));
     fs.copyFileSync(thirdPartyLicenses, path.join(outDir, 'THIRD_PARTY_LICENSES.txt'));
-    writeStartScript(name, outDir, target.exe);
     console.log(`✓ ${path.relative(root, outDir)} (Node ${nodeVersion})`);
   }
 }
@@ -235,37 +239,55 @@ function download(url, file) {
   });
 }
 
-function writeStartScript(name, outDir, exe) {
-  if (name === 'win') {
-    fs.writeFileSync(
-      path.join(outDir, 'Start_Scoreboard.bat'),
-      [
-        '@echo off',
-        'cd /d "%~dp0"',
-        `START "Scoreboard" ${exe} --host`,
-        'timeout /t 2 /nobreak >nul',
-        'explorer "http://localhost:3000/controller"',
-        'explorer "http://localhost:3000/view"',
-        '',
-      ].join('\r\n'),
-    );
-  } else {
-    const script = path.join(outDir, 'Start_Scoreboard.sh');
-    fs.writeFileSync(
-      script,
-      [
-        '#!/bin/sh',
-        'cd "$(dirname "$0")"',
-        `./${exe} --host &`,
-        'sleep 2',
-        'xdg-open http://localhost:3000/controller',
-        'xdg-open http://localhost:3000/view',
-        'wait',
-        '',
-      ].join('\n'),
-    );
-    fs.chmodSync(script, 0o755);
+/**
+ * Copies the Windows node.exe with our icon (favicon.ico) and version info (Explorer: Properties -> Details, Task
+ * Manager) instead of Node's, and returns the copy's path for `--build-sea`. Node's signature is lost, as it is by
+ * `--build-sea` anyway.
+ */
+function brandWindowsBinary(nodeBinary) {
+  const ResEdit = require('resedit');
+  const PELibrary = require('pe-library');
+  const exe = PELibrary.NtExecutable.from(fs.readFileSync(nodeBinary), { ignoreCert: true });
+  const res = PELibrary.NtExecutableResource.from(exe);
+
+  const icons = ResEdit.Data.IconFile.from(fs.readFileSync(windowsIcon)).icons.map((icon) => icon.data);
+  for (const group of ResEdit.Resource.IconGroupEntry.fromEntries(res.entries)) {
+    ResEdit.Resource.IconGroupEntry.replaceIconsForResource(res.entries, group.id, group.lang, icons);
   }
+
+  const { version, author } = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
+  const productVersion = getReleaseVersion(version);
+  const [major = 0, minor = 0, patch = 0] = productVersion.split(/[.-]/).map((part) => parseInt(part, 10) || 0);
+  for (const info of ResEdit.Resource.VersionInfo.fromEntries(res.entries)) {
+    for (const language of info.getAllLanguagesForStringValues()) {
+      info.setFileVersion(major, minor, patch, 0, language.lang);
+      info.setProductVersion(major, minor, patch, 0, language.lang);
+      info.setStringValues(language, {
+        CompanyName: author,
+        ProductName: 'FreeThrow Scoreboard',
+        FileDescription: 'FreeThrow Scoreboard',
+        FileVersion: productVersion,
+        ProductVersion: productVersion,
+        OriginalFilename: 'freethrow-scoreboard.exe',
+        InternalName: 'freethrow-scoreboard',
+        LegalCopyright: `${author}, GPL-3.0-or-later. Enthält Node.js ${nodeVersion} (MIT)`,
+      });
+    }
+    info.outputToResourceEntries(res.entries);
+  }
+
+  res.outputResource(exe);
+  const file = path.join(buildDir, 'scoreboard-base-win-x64.exe');
+  fs.writeFileSync(file, Buffer.from(exe.generate()));
+  return file;
+}
+
+/** Version of the release: the pushed tag (v1.2.0 -> 1.2.0) in GitHub Actions, otherwise package.json's. */
+function getReleaseVersion(packageVersion) {
+  if (process.env.GITHUB_REF_TYPE === 'tag' && process.env.GITHUB_REF_NAME) {
+    return process.env.GITHUB_REF_NAME.replace(/^v/, '');
+  }
+  return packageVersion;
 }
 
 main().catch((error) => {

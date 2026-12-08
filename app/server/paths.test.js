@@ -26,7 +26,12 @@ describe('resolvePaths', () => {
   it('keeps everything next to the executable when packaged (dev mode does not matter)', () => {
     const exeDir = path.join(path.sep, 'scoreboard');
     for (const isDevMode of [false, true]) {
-      const paths = resolvePaths({ isPackaged: true, isDevMode, execPath: path.join(exeDir, 'scoreboard'), serverDir });
+      const paths = resolvePaths({
+        isPackaged: true,
+        isDevMode,
+        execPath: path.join(exeDir, 'freethrow-scoreboard'),
+        serverDir,
+      });
       expect(paths).toEqual({
         staticDir: path.join(exeDir, 'public'),
         dataDir: exeDir,

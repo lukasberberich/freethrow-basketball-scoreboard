@@ -94,6 +94,7 @@ npm install && npm install --prefix app
 npm run build --prefix app
 node app/server/main.js            # binds 127.0.0.1 (same as `npm start`)
 node app/server/main.js --host     # binds 0.0.0.0 (needed so other devices, e.g. a streaming PC, can open /view or /stream)
+node app/server/main.js --open     # opens /controller and /view in the default browser after start
 
 # development
 node app/server/main.js --dev      # verbose IN/OUT logging; serves app/client/public instead of app/dist (uploads still go to data/uploads)
@@ -101,10 +102,12 @@ npm run dev --prefix app           # Vite dev server on :4200 (serves the app, p
 # in dev mode open http://localhost:4200/controller — :3000 answers 404 because app/client/public has no index.html
 ```
 
-Flags can be combined (`node app/server/main.js --dev --host`). Paths are resolved relative to `main.js`, not the
-working directory: `staticDir` (`app/dist`, with `--dev` `app/client/public`) and `dataDir` (= `data/` at the repo root,
-holds `db/`, `uploads/` and `config.json`). The gym laptop runs the portable release (its start script comes from
-`scripts/package.js`); running from the repo is only for development. The devcontainer forwards ports 3000, 8080
+Flags can be combined (`node app/server/main.js --dev --host`); they are parsed by `getStartOptions()` in
+[app/server/startup.js](app/server/startup.js) (tested in `startup.test.js`). The packaged executable always behaves
+like `--host --open` (`--no-open` turns the browser off), so there is no start script. Paths are resolved relative to
+`main.js`, not the working directory: `staticDir` (`app/dist`, with `--dev` `app/client/public`) and `dataDir` (=
+`data/` at the repo root, holds `db/`, `uploads/` and `config.json`). The gym laptop runs the portable release (double
+click on the executable); running from the repo is only for development. The devcontainer forwards ports 3000, 8080
 and 4200.
 
 [.vscode/launch.json](.vscode/launch.json) has `Launch Node` (`app/server/main.js --dev`), `Launch Front` (Vite dev
@@ -121,12 +124,15 @@ server in `app/`) and the compound `Launch Node + Front`, which starts both.
   the target's Node binary). That binary must be the _same_ version as the Node running the script (the Windows
   `node.exe` is downloaded into `build/node-cache/`). npm scripts use the `node` npm dependency
   (`node_modules/.bin/node`), so its version is the one that gets shipped.
-- writes `release/scoreboard-<platform>/` with the executable, `public/` (copy of `app/dist`), `LICENSE`,
-  `THIRD_PARTY_LICENSES.txt` and a start script. `THIRD_PARTY_LICENSES.txt` is generated on every run
-  (`getThirdPartyLicenses()`): Node's `LICENSE` (downloaded from GitHub into `build/node-cache/`), the license file of
-  every production dependency of `app/` (transitively, from `node_modules`) and Vite's own license (its modulepreload
-  helper is in the client bundle). A package without a license file gets the MIT template, any other license stops the
-  build. New production dependencies are picked up automatically; code bundled from elsewhere must be added by hand.
+- for Windows, first copies `node.exe` with our icon (`app/client/public/favicon.ico`) and version info
+  (`brandWindowsBinary()`, devDependencies `resedit` + `pe-library`, pure JS, so it works on Linux CI; the version is
+  the pushed tag, else the root `package.json` version) and uses that copy as the SEA base binary,
+- writes `release/scoreboard-<platform>/` with the executable, `public/` (copy of `app/dist`), `LICENSE` and
+  `THIRD_PARTY_LICENSES.txt`. `THIRD_PARTY_LICENSES.txt` is generated on every run (`getThirdPartyLicenses()`): Node's
+  `LICENSE` (downloaded from GitHub into `build/node-cache/`), the license file of every production dependency of `app/`
+  (transitively, from `node_modules`) and Vite's own license (its modulepreload helper is in the client bundle). A
+  package without a license file gets the MIT template, any other license stops the build. New production dependencies
+  are picked up automatically; code bundled from elsewhere must be added by hand.
 
 [.github/workflows/release.yml](.github/workflows/release.yml) runs `npm run package` on `ubuntu-latest`. A pushed `v*`
 tag creates a GitHub Release with `scoreboard-win-x64.zip` and `scoreboard-linux-x64.tar.gz`; a manual run

@@ -15,7 +15,9 @@
   "license": "GPL-3.0-or-later",
   "devDependencies": {
     "@breezystack/lamejs": "^1.2.7",
-    "esbuild": "^0.28.2"
+    "esbuild": "^0.28.2",
+    "pe-library": "^2.0.3",
+    "resedit": "^3.1.1"
   },
   "dependencies": {
     "node": "^26.13.1"

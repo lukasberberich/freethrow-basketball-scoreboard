@@ -46,19 +46,19 @@ Die fertige Version für Windows (`scoreboard-win-x64.zip`) oder Linux (`scorebo
 Seite _Releases_ des GitHub-Repos. Auf dem Rechner muss nichts weiter installiert werden.
 
 1. Archiv herunterladen und den Ordner an einen festen Platz entpacken (z.B. `C:\Scoreboard`).
-2. Eine Verknüpfung zu `Start_Scoreboard.bat` (Linux: `Start_Scoreboard.sh`) auf den Desktop legen.
+2. Eine Verknüpfung zu `freethrow-scoreboard.exe` auf den Desktop legen (Rechtsklick → _Senden an_ → _Desktop
+   (Verknüpfung erstellen)_). Die Datei trägt das Scoreboard-Logo als Symbol.
 
 Im Ordner liegen:
 
-- `scoreboard.exe` (Linux: `scoreboard`): das Programm
+- `freethrow-scoreboard.exe` (Linux: `freethrow-scoreboard`): das Programm. Es startet das Scoreboard und öffnet
+  Controller und Anzeige im Browser
 - `public/`: die Oberfläche und die Buzzer-Sounds
-- `Start_Scoreboard.bat` (Linux: `Start_Scoreboard.sh`): startet das Scoreboard und öffnet Controller und Anzeige im
-  Browser
 - `LICENSE`, `THIRD_PARTY_LICENSES.txt`: die Lizenztexte
 
 Beim ersten Start werden daneben die Ordner `db/` (Spielstände) und `uploads/` (hochgeladene Logos, Sponsoren,
 Hintergründe, Sounds) angelegt, später auch die Datei `config.json` (dauerhafte Einstellungen). **Update:** nur
-`scoreboard.exe` und `public/` ersetzen, `db/`, `uploads/` und `config.json` bleiben erhalten.
+`freethrow-scoreboard.exe` und `public/` ersetzen, `db/`, `uploads/` und `config.json` bleiben erhalten.
 
 Hochgeladene Dateien werden unter einem vereinfachten Namen gespeichert: Umlaute werden ersetzt (ä → ae, ß → ss),
 Leerzeichen und Sonderzeichen werden zu `_` (aus `Bäckerei Müller #1.png` wird `Baeckerei_Mueller_1.png`). Ein Name ohne
@@ -85,8 +85,8 @@ nicht signiert ist: _Weitere Informationen_ → _Trotzdem ausführen_.
 
 ## System starten
 
-Das Scoreboard wird über die Verknüpfung auf dem Desktop (bzw. `Start_Scoreboard.bat`) gestartet. Daraufhin öffnen sich
-im Browser zwei Tabs:
+Das Scoreboard wird über die Verknüpfung auf dem Desktop (bzw. Doppelklick auf `freethrow-scoreboard.exe`) gestartet,
+unter Linux im Terminal mit `./freethrow-scoreboard`. Daraufhin öffnen sich im Browser zwei Tabs:
 
 - der Controller: dieser bleibt auf dem Bildschirm des Laptops. Mit ihm wird das Scoreboard gesteuert
 - die Anzeige: diese soll auf dem großen Bildschirm an der Wand angezeigt werden (einfach den Tab dort hinziehen) und

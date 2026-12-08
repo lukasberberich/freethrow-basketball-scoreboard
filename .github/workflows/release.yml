@@ -47,7 +47,7 @@ jobs:
         working-directory: release
         run: |
           zip -r -q scoreboard-win-x64.zip scoreboard-win-x64
-          # tar keeps the executable bit of the Linux binary and the start script
+          # tar keeps the executable bit of the Linux binary
           tar -czf scoreboard-linux-x64.tar.gz scoreboard-linux-x64
           ls -lh
 

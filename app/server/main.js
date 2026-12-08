@@ -1,3 +1,4 @@
+import { spawn } from 'node:child_process';
 import http from 'node:http';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -8,6 +9,7 @@ import mime from 'mime-types';
 import { WebSocketServer, WebSocket } from 'ws';
 import { ACTIONS, READ_ACTIONS, GAMETIME_DB_KEY } from '../shared/actions.js';
 import { resolvePaths } from './paths.js';
+import { getOpenCommand, getStartOptions, START_PAGES } from './startup.js';
 import { isAllowedOrigin } from './security.js';
 import { safeFileName } from '../shared/filenames.js';
 import {
@@ -21,20 +23,13 @@ import {
 } from './uploads.js';
 import { emptySoundboard, isSoundFile, normalizeSoundboard, soundboardAfterDelete } from '../shared/soundboard.js';
 
-// ISDEVMODE
-let isDevMode = false;
-if (process.argv.includes('--dev')) {
-  isDevMode = true;
-}
-let broadcastInNetwork = false;
-if (process.argv.includes('--host')) {
-  broadcastInNetwork = true;
-}
-// ISDEVMODE
+// --dev, --host, --open (startup.js). Packaged = Node SEA, see scripts/package.js: always --host --open.
+const isPackaged = isSea();
+const { isDevMode, host: broadcastInNetwork, openBrowser } = getStartOptions(process.argv, isPackaged);
 
-// Folders and files, independent of the working directory (see paths.js). Packaged = Node SEA, see scripts/package.js.
+// Folders and files, independent of the working directory (see paths.js).
 const { staticDir, uploadDir, dbDir, configPath } = resolvePaths({
-  isPackaged: isSea(),
+  isPackaged,
   isDevMode,
   execPath: process.execPath,
   // not used when packaged (scripts/package.js bundles to CommonJS and defines import.meta.dirname as '')
@@ -274,7 +269,22 @@ server.listen(port, hostname, () => {
   console.log(`
     Scoreboard ist unter http://${hostname}:${port}/controller bzw http://${hostname}:${port}/view zu finden.
     ZUM BEENDEN DES SCOREBOARDS DIESES FENSTER SCHLIESSEN!`);
+  if (openBrowser) {
+    START_PAGES.forEach((page) => openInBrowser(`http://localhost:${port}${page}`));
+  }
 });
+
+/** Opens a URL in the default browser (the server keeps running; errors are only logged). */
+function openInBrowser(url) {
+  const { command, args } = getOpenCommand(process.platform, url);
+  try {
+    const child = spawn(command, args, { detached: true, stdio: 'ignore' });
+    child.on('error', (error) => console.error(`Browser konnte nicht geöffnet werden (${url}):`, error.message));
+    child.unref();
+  } catch (error) {
+    console.error(`Browser konnte nicht geöffnet werden (${url}):`, error.message);
+  }
+}
 
 // Only the scoreboard's own pages may connect, not any website open in a browser on this machine (security.js).
 // 3000 = this server, 4200 = Vite dev server.

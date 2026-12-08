@@ -35,8 +35,8 @@ Die Oberfläche ist auf Deutsch. **Die Bedienung ist in der [Anleitung](docs/Anl
 ### Fertige Version (empfohlen)
 
 Unter [Releases](https://github.com/lukasberberich/freethrow-basketball-scoreboard/releases) gibt es
-`scoreboard-win-x64.zip` und `scoreboard-linux-x64.tar.gz`. Entpacken und `Start_Scoreboard.bat` (Linux:
-`Start_Scoreboard.sh`) starten; Node.js wird nicht benötigt. Details stehen in der
+`scoreboard-win-x64.zip` und `scoreboard-linux-x64.tar.gz`. Entpacken und `freethrow-scoreboard.exe` (Linux:
+`./freethrow-scoreboard`) starten; Node.js wird nicht benötigt. Details stehen in der
 [Anleitung](docs/Anleitung.md#installation).
 
 #### Update
@@ -52,9 +52,9 @@ So geht's:
 
 1. Scoreboard beenden (das schwarze Konsolenfenster schließen).
 2. Neue Version herunterladen und entpacken.
-3. Im bestehenden Ordner `scoreboard.exe` (Linux: `scoreboard`) und den Ordner `public/` durch die neuen ersetzen,
-   ebenso Start-Skript, `LICENSE` und `THIRD_PARTY_LICENSES.txt`. Den Ordner `public/` vorher löschen, damit keine alten
-   Dateien liegen bleiben.
+3. Im bestehenden Ordner `freethrow-scoreboard.exe` (Linux: `freethrow-scoreboard`) und den Ordner `public/` durch die
+   neuen ersetzen, ebenso `LICENSE` und `THIRD_PARTY_LICENSES.txt`. Den Ordner `public/` vorher löschen, damit keine
+   alten Dateien liegen bleiben.
 4. Scoreboard wie gewohnt starten.
 
 Alternativ die neue Version in einen frischen Ordner entpacken und `db/`, `uploads/` und `config.json` aus dem alten
@@ -79,6 +79,7 @@ node app/server/main.js         # http://localhost:3000/controller
 | Option   | Wirkung                                                                                                                   |
 | -------- | ------------------------------------------------------------------------------------------------------------------------- |
 | `--host` | lauscht auf `0.0.0.0` statt `127.0.0.1`, damit andere Geräte (z.B. ein Streaming-PC) `/view` oder `/stream` öffnen können |
+| `--open` | öffnet nach dem Start Controller und Anzeige im Standard-Browser                                                          |
 | `--dev`  | ausführliches Logging, liefert `app/client/public` statt `app/dist` aus (für den Vite-Dev-Server)                         |
 
 Der Server nutzt Port **3000** (HTTP) und **8080** (WebSocket).
@@ -94,12 +95,13 @@ npm run build --prefix app
 
 Danach den Server neu starten. Den Ordner `data/` nicht löschen (z.B. nicht mit `git clean -x`).
 
-### Start-Skripte
+### Start der portablen Version
 
-Die portable Version enthält ein Start-Skript, `Start_Scoreboard.bat` (Windows) bzw. `Start_Scoreboard.sh` (Linux). Es
-startet das Programm (`scoreboard.exe` bzw. `scoreboard`) mit `--host`, wartet 2 Sekunden und öffnet dann Controller
-(`/controller`) und Anzeige (`/view`) im Standard-Browser. Der Server läuft weiter, bis sein Konsolenfenster geschlossen
-wird (Linux: `Strg+C` im Terminal). Die Skripte erzeugt `scripts/package.js` beim Bauen.
+Die portable Version (`freethrow-scoreboard.exe` bzw. `freethrow-scoreboard`) braucht kein Start-Skript: Sie verhält
+sich immer wie mit `--host --open`, lauscht also im Netzwerk und öffnet Controller (`/controller`) und Anzeige (`/view`)
+im Standard-Browser. Mit `--no-open` bleibt der Browser zu. Der Server läuft weiter, bis sein Konsolenfenster
+geschlossen wird (Linux: `Strg+C` im Terminal). Die Windows-Version trägt das Favicon als Symbol und eigene
+Versionsinfos (Eigenschaften → Details); Unter Linux haben Programme kein eingebettetes Symbol.
 
 ### Portable Version bauen
 
@@ -109,7 +111,7 @@ npm run package          # beide Plattformen; nur eine: npm run package:win bzw.
 
 Das Ergebnis liegt in `release/scoreboard-win-x64/` bzw. `release/scoreboard-linux-x64/`: das Programm als Node
 [Single Executable Application](https://nodejs.org/api/single-executable-applications.html), die gebaute Oberfläche
-(`public/`), ein Start-Skript, `LICENSE` und `THIRD_PARTY_LICENSES.txt`.
+(`public/`), `LICENSE` und `THIRD_PARTY_LICENSES.txt`.
 
 Wird ein Versions-Tag gepusht (`git tag v1.2.0 && git push --tags`), baut GitHub Actions beide Versionen und hängt sie
 an ein Release. Ein Test-Build ohne Release: _Actions_ → _Release_ → _Run workflow_ (Dateien 30 Tage am Lauf verfügbar).
