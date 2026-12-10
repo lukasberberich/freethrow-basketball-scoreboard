@@ -30,6 +30,7 @@ und Entwicklung stehen in der [README](../README.md).
       - [Verlängerung ansetzen](#verlängerung-ansetzen)
       - [Anleitung](#anleitung)
       - [Reset Game](#reset-game)
+    - [Dateien hochladen](#dateien-hochladen)
   - [Anzeige](#anzeige)
     - [Pregame](#pregame)
       - [Mit Sponsor of the Day](#mit-sponsor-of-the-day)
@@ -42,8 +43,18 @@ und Entwicklung stehen in der [README](../README.md).
 
 ## Installation
 
-Die fertige Version für Windows (`scoreboard-win-x64.zip`) oder Linux (`scoreboard-linux-x64.tar.gz`) gibt es auf der
-Seite _Releases_ des GitHub-Repos. Auf dem Rechner muss nichts weiter installiert werden.
+Die fertige Version gibt es auf der Seite _Releases_ des GitHub-Repos. Auf dem Rechner muss nichts weiter installiert
+werden.
+
+| Rechner                           | Datei                         |
+| --------------------------------- | ----------------------------- |
+| Windows                           | `scoreboard-win-x64.zip`      |
+| Mac mit Apple Silicon (M1, M2, …) | `scoreboard-mac-arm64.tar.gz` |
+| Mac mit Intel-Prozessor           | `scoreboard-mac-x64.tar.gz`   |
+| Linux                             | `scoreboard-linux-x64.tar.gz` |
+
+Welcher Mac es ist, steht im Apple-Menü (oben links) unter _Über diesen Mac_ bei _Chip_ (Apple M…) bzw. _Prozessor_
+(Intel).
 
 1. Archiv herunterladen und den Ordner an einen festen Platz entpacken (z.B. `C:\Scoreboard`).
 2. Eine Verknüpfung zu `freethrow-scoreboard.exe` auf den Desktop legen (Rechtsklick → _Senden an_ → _Desktop
@@ -51,42 +62,26 @@ Seite _Releases_ des GitHub-Repos. Auf dem Rechner muss nichts weiter installier
 
 Im Ordner liegen:
 
-- `freethrow-scoreboard.exe` (Linux: `freethrow-scoreboard`): das Programm. Es startet das Scoreboard und öffnet
+- `freethrow-scoreboard.exe` (Linux/macOS: `freethrow-scoreboard`): das Programm. Es startet das Scoreboard und öffnet
   Controller und Anzeige im Browser
 - `public/`: die Oberfläche und die Buzzer-Sounds
 - `LICENSE`, `THIRD_PARTY_LICENSES.txt`: die Lizenztexte
 
 Beim ersten Start werden daneben die Ordner `db/` (Spielstände) und `uploads/` (hochgeladene Logos, Sponsoren,
-Hintergründe, Sounds) angelegt, später auch die Datei `config.json` (dauerhafte Einstellungen). **Update:** nur
-`freethrow-scoreboard.exe` und `public/` ersetzen, `db/`, `uploads/` und `config.json` bleiben erhalten.
+Hintergründe, Sounds) angelegt, später auch die Datei `config.json` (dauerhafte Einstellungen).
 
-Hochgeladene Dateien werden unter einem vereinfachten Namen gespeichert: Umlaute werden ersetzt (ä → ae, ß → ss),
-Leerzeichen und Sonderzeichen werden zu `_` (aus `Bäckerei Müller #1.png` wird `Baeckerei_Mueller_1.png`). Ein Name ohne
-lateinische Buchstaben oder Ziffern (z. B. nur chinesische Zeichen) wird abgelehnt; dann die Datei vorher umbenennen.
+### Update
 
-Als Bilder (Logos, Sponsoren, Hintergründe) werden PNG, JPG, WebP, GIF, BMP, AVIF und SVG angenommen. Sie werden beim
-Hochladen auf eine passende Größe verkleinert; GIF, BMP, AVIF und SVG werden dabei in PNG umgewandelt (aus `logo.svg`
-wird `logo.png`, von animierten GIFs bleibt das erste Bild). HEIC-Fotos vom iPhone gehen nicht, sie müssen vorher z. B.
-als JPG exportiert werden.
-
-Gibt es eine Datei mit demselben Namen schon (auch nach dem Umbenennen, z. B. `logo.svg` → `logo.png`), fragt der
-Controller vor dem Hochladen nach: "ERSETZEN" überschreibt die vorhandene Datei, "ÜBERSPRINGEN" lädt nur die neuen
-Dateien hoch (bzw. "ABBRECHEN", wenn es keine neuen gibt). Ein ersetztes Bild erscheint sofort auf allen offenen
-Anzeigen, ohne sie neu zu laden.
-
-Statt über den Knopf und den Datei-Explorer lassen sich Dateien auch einfach mit der Maus hineinziehen: auf die
-Sponsoren-Liste, in die Spalte eines Teams (Logos), auf den Dialog ANZEIGE-EINSTELLUNGEN (Hintergründe) oder in den
-Bereich HOCHGELADENE SOUNDS. Beim Darüberziehen legt sich eine farbige, gestrichelt umrandete Fläche über den Bereich;
-in der Mitte steht, was hochgeladen wird. In den Dialogen weist unter dem Knopf zum Hochladen ein kurzer Text darauf
-hin, bei den Sponsoren der Tooltip am Plus-Knopf.
-
-Hinweis: Windows zeigt beim ersten Start evtl. eine SmartScreen-Warnung ("Unbekannter Herausgeber"), weil das Programm
-nicht signiert ist: _Weitere Informationen_ → _Trotzdem ausführen_.
+nur `freethrow-scoreboard.exe` und `public/` ersetzen, `db/`, `uploads/` und `config.json` bleiben erhalten. Nach einem
+Update fragen Windows und macOS beim ersten Start wieder nach, ob das Programm ausgeführt werden darf (siehe unten).
 
 ## System starten
 
 Das Scoreboard wird über die Verknüpfung auf dem Desktop (bzw. Doppelklick auf `freethrow-scoreboard.exe`) gestartet,
-unter Linux im Terminal mit `./freethrow-scoreboard`. Daraufhin öffnen sich im Browser zwei Tabs:
+auf dem Mac per Doppelklick auf `freethrow-scoreboard` (bzw. dessen Alias), unter Linux im Terminal mit
+`./freethrow-scoreboard`.
+
+Daraufhin öffnen sich im Browser zwei Tabs:
 
 - der Controller: dieser bleibt auf dem Bildschirm des Laptops. Mit ihm wird das Scoreboard gesteuert
 - die Anzeige: diese soll auf dem großen Bildschirm an der Wand angezeigt werden (einfach den Tab dort hinziehen) und
@@ -99,10 +94,36 @@ Scoreboard ist unter http://localhost:3000/controller bzw http://localhost:3000/
 ZUM BEENDEN DES SCOREBOARDS DIESES FENSTER SCHLIESSEN!
 ```
 
-Dieses Fenster muss nicht beachtet werden. Zum Beenden des Scoreboards dieses Fenster einfach schließen.
+Dieses Fenster muss nicht beachtet werden (auf dem Mac ist es ein Terminal-Fenster). Zum Beenden des Scoreboards dieses
+Fenster einfach schließen; der Mac fragt dabei nach, ob der laufende Prozess beendet werden soll: _Beenden_.
 
 Ein neuer Tag beginnt immer mit einem neuen Spiel. Wird das Scoreboard am selben Tag neu gestartet (z.B. nach einem
 Absturz), geht es mit dem gespeicherten Spielstand weiter.
+
+### Erstes Starten des Scoreboards
+
+#### Windows
+
+Windows zeigt beim ersten Start evtl. eine SmartScreen-Warnung ("Unbekannter Herausgeber"), weil das Programm nicht
+signiert ist: _Weitere Informationen_ → _Trotzdem ausführen_. Das gilt für jede neue Version: Nach einem Update kommt
+die Warnung beim ersten Start noch einmal.
+
+#### Mac
+
+Archiv im Finder per Doppelklick entpacken und den Ordner z.B. in den Ordner _Programme_ oder den Benutzerordner
+verschieben. Für den schnellen Start `freethrow-scoreboard` mit gedrückter <kbd>cmd</kbd>- und <kbd>alt</kbd>-Taste ins
+Dock oder auf den Schreibtisch ziehen (legt einen Alias an). Beim ersten Start meldet macOS, dass das Programm nicht
+überprüft werden kann, weil es nicht bei Apple registriert ist. Dann:
+
+1. Die Meldung mit _Fertig_ bzw. _OK_ schließen.
+2. _Systemeinstellungen_ → _Datenschutz & Sicherheit_ öffnen, nach unten scrollen und bei "freethrow-scoreboard wurde
+   blockiert" auf _Dennoch öffnen_ klicken, mit dem Passwort bestätigen.
+3. Das Programm erneut starten und in der Rückfrage _Dennoch öffnen_ wählen.
+
+Bei älteren macOS-Versionen (bis 14) reicht stattdessen Rechtsklick auf die Datei → _Öffnen_. Ab dem zweiten Start kommt
+keine Rückfrage mehr, bis zum nächsten Update: Jede neue Version muss beim ersten Start noch einmal so bestätigt werden.
+Fragt macOS, ob das Programm eingehende Netzwerkverbindungen annehmen darf, mit _Erlauben_ antworten, sonst erreichen
+andere Geräte (z.B. ein Streaming-PC) die Anzeige nicht.
 
 <div style="page-break-after: always;"></div>
 
@@ -234,7 +255,8 @@ Bei der Liste der Sponsoren gibt es folgende Möglichkeiten der Interaktion:
   während Pausen und Timeouts aktiviert werden.
 - Stopp-Knopf: Mit dem Stopp-Knopf wird die Anzeige der Liste der Sponsoren gestoppt.
 - Plus-Knopf: Durch das Klicken des Plus-Knopfes öffnet sich der Datei-Explorer, in dem Bilder/Logos der Sponsoren
-  hochgeladen werden können. Es können mehrere Bilder auf einmal ausgewählt oder auf die Liste gezogen werden.
+  hochgeladen werden können. Es können mehrere Bilder auf einmal ausgewählt oder auf die Liste gezogen werden (siehe
+  [Dateien hochladen](#dateien-hochladen)).
 - Stern-Knopf: Mit diesem Knopf kann der Sponsor als `Sponsor of the Day` ausgewählt werden. Dieser wird auf der Anzeige
   im unteren Bereich während des Spiels dauerhaft dargestellt. Zudem wird der Sponsor of the Day während des PREGAME
   Countdowns auf der Anzeige dargestellt. Ist kein Sponsor of the Day ausgewählt, laufen während des PREGAME Countdowns
@@ -274,7 +296,7 @@ Mit einem Klick auf den Knopf öffnet sich ein Dialog mit je einer Spalte für d
   "LOGO HOCHLADEN" öffnet sich der Datei-Explorer, in dem ein oder mehrere neue Bilder ausgewählt werden können; sie
   erscheinen danach in beiden Spalten, das zuletzt hochgeladene ist für dieses Team gleich ausgewählt. Mit dem roten ×
   an einem Logo wird es nach einer Rückfrage sofort gelöscht (nicht erst mit "Übernehmen"); Teams, die es verwenden,
-  haben danach kein Logo mehr.
+  haben danach kein Logo mehr. Zum Hochladen siehe auch [Dateien hochladen](#dateien-hochladen).
 
 Erst mit "Übernehmen" werden die Änderungen gespeichert:
 
@@ -303,7 +325,7 @@ Hintergrund und Text-Farbe zusammen aussehen.
   Hintergrundbild zeigt die Anzeige eine dunkelgraue Fläche ("Kein Hintergrundbild"). Mit einem Klick wird ein
   Hintergrund ausgewählt. Mit dem Knopf "HINTERGRUND HOCHLADEN" öffnet sich der Datei-Explorer, in dem ein oder mehrere
   hochzuladende Bilder ausgewählt werden können. Sie erscheinen danach in der Liste, das zuletzt hochgeladene ist gleich
-  ausgewählt.
+  ausgewählt (siehe [Dateien hochladen](#dateien-hochladen)).
 - **STANDARD**: Mit dem Häkchen neben einem Hintergrund wird dieser zum Standard-Hintergrund. Mit ihm beginnt jeder neue
   Tag, und auf ihn setzt "Reset Game" zurück. Es kann höchstens ein Standard gesetzt sein; ohne Häkchen gibt es keinen.
   Der Standard wird in der Datei `config.json` (neben den Ordnern `db` und `uploads`) gespeichert und bleibt daher auch
@@ -344,7 +366,7 @@ Darunter stehen alle **HOCHGELADENEN SOUNDS**, ebenfalls mit ⏵ zum Probehören
 Datei-Explorer, in dem ein neuer Sound ausgewählt werden kann (mp3, wav, ogg, opus, m4a, aac, webm oder flac, höchstens
 20 MB). Er erscheint danach in der Liste und in der Auswahl jedes Knopfs. Mit dem roten × wird ein Sound nach einer
 Rückfrage sofort gelöscht (nicht erst mit "Übernehmen"); Knöpfe, die ihn verwenden, behalten ihren Namen, haben aber
-keinen Sound mehr.
+keinen Sound mehr. Zum Hochladen siehe auch [Dateien hochladen](#dateien-hochladen).
 
 Erst mit "Übernehmen" werden Namen und Sounds gespeichert. Sie stehen in `config.json` und bleiben damit auch an den
 folgenden Tagen und nach "Reset Game" erhalten. Die Sound-Dateien liegen im Ordner `uploads/sounds/`.
@@ -395,6 +417,32 @@ Controller läuft im alten Tab weiter.
 
 DIESER KNOPF SOLLTE NICHT IN LIVE-SPIELEN BEDIENT WERDEN!!! Mit diesem Knopf werden alle Einstellungen und Eingaben auf
 den Standard-Wert zurückgesetzt!
+
+### Dateien hochladen
+
+Sponsoren-Logos ([Sponsoren-Liste](#sponsoren-liste)), Team-Logos ([Team-Einstellungen](#team-einstellungen)),
+Hintergründe ([Anzeige-Einstellungen](#anzeige-einstellungen)) und Sounds
+([Soundboard-Einstellungen](#soundboard-einstellungen)) werden über den Controller hochgeladen. Für alle gilt:
+
+Hochgeladene Dateien werden unter einem vereinfachten Namen gespeichert: Umlaute werden ersetzt (ä → ae, ß → ss),
+Leerzeichen und Sonderzeichen werden zu `_` (aus `Bäckerei Müller #1.png` wird `Baeckerei_Mueller_1.png`). Ein Name ohne
+lateinische Buchstaben oder Ziffern (z. B. nur chinesische Zeichen) wird abgelehnt; dann die Datei vorher umbenennen.
+
+Als Bilder (Logos, Sponsoren, Hintergründe) werden PNG, JPG, WebP, GIF, BMP, AVIF und SVG angenommen. Sie werden beim
+Hochladen auf eine passende Größe verkleinert; GIF, BMP, AVIF und SVG werden dabei in PNG umgewandelt (aus `logo.svg`
+wird `logo.png`, von animierten GIFs bleibt das erste Bild). HEIC-Fotos vom iPhone gehen nicht, sie müssen vorher z. B.
+als JPG exportiert werden.
+
+Gibt es eine Datei mit demselben Namen schon (auch nach dem Umbenennen, z. B. `logo.svg` → `logo.png`), fragt der
+Controller vor dem Hochladen nach: "ERSETZEN" überschreibt die vorhandene Datei, "ÜBERSPRINGEN" lädt nur die neuen
+Dateien hoch (bzw. "ABBRECHEN", wenn es keine neuen gibt). Ein ersetztes Bild erscheint sofort auf allen offenen
+Anzeigen, ohne sie neu zu laden.
+
+Statt über den Knopf und den Datei-Explorer lassen sich Dateien auch einfach mit der Maus hineinziehen: auf die
+Sponsoren-Liste, in die Spalte eines Teams (Logos), auf den Dialog ANZEIGE-EINSTELLUNGEN (Hintergründe) oder in den
+Bereich HOCHGELADENE SOUNDS. Beim Darüberziehen legt sich eine farbige, gestrichelt umrandete Fläche über den Bereich;
+in der Mitte steht, was hochgeladen wird. In den Dialogen weist unter dem Knopf zum Hochladen ein kurzer Text darauf
+hin, bei den Sponsoren der Tooltip am Plus-Knopf.
 
 <div style="page-break-after: always;"></div>
 

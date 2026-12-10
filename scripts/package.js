@@ -5,14 +5,15 @@
  *     freethrow-scoreboard(.exe)  server (main.js + ws + mime-types, bundled with esbuild) inside a Node binary;
  *                                 started without arguments it listens in the network and opens controller + view in
  *                                 the browser (app/server/startup.js). Windows: with the favicon as icon and our
- *                                 version info.
+ *                                 version info. macOS: ad-hoc signed (only possible on a Mac, see signMacBinary).
  *     public/                     the built client (app/dist)
  *     LICENSE                     GPL-3.0 text (must accompany every distributed copy)
  *     THIRD_PARTY_LICENSES.txt    licenses of Node.js and the npm packages inside the executable and public/
  *
  * db/ and uploads/ are created next to the executable on first start.
  *
- * Usage: node scripts/package.js [win] [linux]     (default: both)
+ * Usage: node scripts/package.js [win] [linux] [mac]
+ *   default: win and linux, on a Mac also mac (= Apple Silicon and Intel)
  * Run `npm run build --prefix app` first (`npm run package` does both).
  */
 const fs = require('fs');
@@ -36,11 +37,22 @@ const nodeVersion = process.version;
 const TARGETS = {
   win: { dir: 'scoreboard-win-x64', exe: 'freethrow-scoreboard.exe' },
   linux: { dir: 'scoreboard-linux-x64', exe: 'freethrow-scoreboard' },
+  // Apple Silicon (M1 and later) and Intel Macs
+  'mac-arm64': { dir: 'scoreboard-mac-arm64', exe: 'freethrow-scoreboard', mac: true, nodeDist: 'darwin-arm64' },
+  'mac-x64': { dir: 'scoreboard-mac-x64', exe: 'freethrow-scoreboard', mac: true, nodeDist: 'darwin-x64' },
 };
+// command line arguments -> targets
+const TARGET_GROUPS = { win: ['win'], linux: ['linux'], mac: ['mac-arm64', 'mac-x64'] };
+const isMacHost = process.platform === 'darwin';
 
 async function main() {
-  const requested = process.argv.slice(2).filter((a) => TARGETS[a]);
-  const targets = requested.length ? requested : Object.keys(TARGETS);
+  const requested = process.argv.slice(2).flatMap((a) => TARGET_GROUPS[a] ?? []);
+  const targets = requested.length
+    ? [...new Set(requested)]
+    : Object.keys(TARGETS).filter((name) => isMacHost || !TARGETS[name].mac);
+  if (!requested.length && !isMacHost) {
+    console.log('Hinweis: Die Mac-Versionen werden nur auf einem Mac gebaut (signiert), siehe `npm run package:mac`.');
+  }
 
   if (!fs.existsSync(path.join(clientDist, 'index.html'))) {
     throw new Error('app/dist fehlt. Zuerst `npm run build --prefix app` ausführen.');
@@ -78,11 +90,17 @@ async function main() {
     // https://nodejs.org/api/single-executable-applications.html
     const seaConfig = path.join(buildDir, `sea-config-${name}.json`);
     const nodeBinary = await getNodeBinary(name);
+    let executable = nodeBinary;
+    if (name === 'win') {
+      executable = brandWindowsBinary(nodeBinary);
+    } else if (target.mac && isMacHost) {
+      executable = unsignedMacBinary(nodeBinary, name);
+    }
     fs.writeFileSync(
       seaConfig,
       JSON.stringify({
         main: bundle,
-        executable: name === 'win' ? brandWindowsBinary(nodeBinary) : nodeBinary,
+        executable,
         output: path.join(outDir, target.exe),
         disableExperimentalSEAWarning: true,
         // the code cache is platform specific; we build for other platforms too
@@ -90,6 +108,9 @@ async function main() {
       }),
     );
     execFileSync(process.execPath, ['--build-sea', seaConfig], { stdio: ['ignore', 'ignore', 'inherit'] });
+    if (target.mac) {
+      signMacBinary(path.join(outDir, target.exe));
+    }
 
     fs.cpSync(clientDist, path.join(outDir, 'public'), { recursive: true });
     fs.copyFileSync(path.join(root, 'LICENSE'), path.join(outDir, 'LICENSE'));
@@ -110,14 +131,16 @@ async function getNodeBinary(name) {
     }
     return file;
   }
-  // Linux binary built on another host: extract bin/node from the official tarball.
-  const archiveName = `node-${nodeVersion}-linux-x64`;
-  const file = path.join(cacheDir, archiveName);
+  // Linux binary built on another host, Mac binaries: extract bin/node from the official tarball.
+  const archiveName = `node-${nodeVersion}-${TARGETS[name].nodeDist ?? 'linux-x64'}`;
+  // not named like the archive's top folder, which tar extracts next to it
+  const file = path.join(cacheDir, `${archiveName}-node`);
   if (!fs.existsSync(file)) {
     const archive = path.join(cacheDir, archiveName + '.tar.xz');
     await download(`https://nodejs.org/dist/${nodeVersion}/${archiveName}.tar.xz`, archive);
     execFileSync('tar', ['-xJf', archive, '-C', cacheDir, `${archiveName}/bin/node`]);
     fs.renameSync(path.join(cacheDir, archiveName, 'bin', 'node'), file);
+    fs.rmSync(path.join(cacheDir, archiveName), { recursive: true, force: true });
   }
   return file;
 }
@@ -280,6 +303,35 @@ function brandWindowsBinary(nodeBinary) {
   const file = path.join(buildDir, 'scoreboard-base-win-x64.exe');
   fs.writeFileSync(file, Buffer.from(exe.generate()));
   return file;
+}
+
+/**
+ * Copies Node's macOS binary without Apple's signature (it would be broken by `--build-sea` anyway) and returns the
+ * copy's path for `--build-sea`.
+ */
+function unsignedMacBinary(nodeBinary, name) {
+  const file = path.join(buildDir, `scoreboard-base-${name}`);
+  fs.copyFileSync(nodeBinary, file);
+  fs.chmodSync(file, 0o755);
+  execFileSync('codesign', ['--remove-signature', file]);
+  return file;
+}
+
+/**
+ * Signs the Mac executable ad hoc (no Apple Developer ID): without any signature, macOS on Apple Silicon does not start
+ * it at all. Gatekeeper still warns on the first start of a downloaded copy (see the manual). `codesign` only exists on
+ * macOS; built elsewhere, the executable stays unsigned and must be signed on a Mac before it is shipped.
+ */
+function signMacBinary(file) {
+  if (!isMacHost) {
+    console.warn(
+      `WARNUNG: ${path.relative(root, file)} ist nicht signiert (startet so z.B. auf Apple-Silicon-Macs nicht). ` +
+        'Auf einem Mac bauen oder dort `codesign --sign - --force <Datei>` ausführen.',
+    );
+    return;
+  }
+  execFileSync('codesign', ['--sign', '-', '--force', file]);
+  execFileSync('codesign', ['--verify', '--strict', file]);
 }
 
 /** Version of the release: the pushed tag (v1.2.0 -> 1.2.0) in GitHub Actions, otherwise package.json's. */

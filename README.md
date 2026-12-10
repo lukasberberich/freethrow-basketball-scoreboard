@@ -26,7 +26,8 @@ auf einem Laptop am Kampfgericht: Ein kleiner Node-Server stellt im Browser drei
   Vorlagen (`Erwachsene 4x10`, `U12 8x5`). Man könnte also auch alternative Modi für Turniere oder Ähnliches nutzen.
 - Team-Logos, Hintergrundbilder und Sponsoren-Logos per Upload, Sponsoren-Karussell und "Sponsor of the Day"
 - Spielstand wird laufend gespeichert: nach einem Neustart am selben Tag geht es nahtlos weiter
-- keine Internetverbindung nötig, keine Installation auf dem Spiel-Laptop (portable Version für Windows und Linux)
+- keine Internetverbindung nötig, keine Installation auf dem Spiel-Laptop (portable Version für Windows, macOS und
+  Linux)
 
 Die Oberfläche ist auf Deutsch. **Die Bedienung ist in der [Anleitung](docs/Anleitung.md) beschrieben.**
 
@@ -35,8 +36,9 @@ Die Oberfläche ist auf Deutsch. **Die Bedienung ist in der [Anleitung](docs/Anl
 ### Fertige Version (empfohlen)
 
 Unter [Releases](https://github.com/lukasberberich/freethrow-basketball-scoreboard/releases) gibt es
-`scoreboard-win-x64.zip` und `scoreboard-linux-x64.tar.gz`. Entpacken und `freethrow-scoreboard.exe` (Linux:
-`./freethrow-scoreboard`) starten; Node.js wird nicht benötigt. Details stehen in der
+`scoreboard-win-x64.zip`, `scoreboard-linux-x64.tar.gz` und für den Mac `scoreboard-mac-arm64.tar.gz` (Apple Silicon, M1
+und neuer) bzw. `scoreboard-mac-x64.tar.gz` (Intel). Entpacken und `freethrow-scoreboard.exe` (Linux/macOS:
+`freethrow-scoreboard`) starten; Node.js wird nicht benötigt. Details stehen in der
 [Anleitung](docs/Anleitung.md#installation).
 
 #### Update
@@ -50,12 +52,14 @@ Neben dem Programm legt das Scoreboard beim Betrieb eigene Daten an. Diese bei e
 
 So geht's:
 
-1. Scoreboard beenden (das schwarze Konsolenfenster schließen).
+1. Scoreboard beenden (das schwarze Konsolenfenster bzw. das Terminal-Fenster schließen).
 2. Neue Version herunterladen und entpacken.
-3. Im bestehenden Ordner `freethrow-scoreboard.exe` (Linux: `freethrow-scoreboard`) und den Ordner `public/` durch die
-   neuen ersetzen, ebenso `LICENSE` und `THIRD_PARTY_LICENSES.txt`. Den Ordner `public/` vorher löschen, damit keine
+3. Im bestehenden Ordner `freethrow-scoreboard.exe` (Linux/macOS: `freethrow-scoreboard`) und den Ordner `public/` durch
+   die neuen ersetzen, ebenso `LICENSE` und `THIRD_PARTY_LICENSES.txt`. Den Ordner `public/` vorher löschen, damit keine
    alten Dateien liegen bleiben.
-4. Scoreboard wie gewohnt starten.
+4. Scoreboard wie gewohnt starten. Windows und macOS fragen beim ersten Start einer neuen Version wieder nach, ob das
+   Programm ausgeführt werden darf (es ist nicht mit einem Zertifikat signiert, jede Version gilt als neues Programm).
+   Wie beim ersten Start bestätigen, siehe [Anleitung](docs/Anleitung.md#installation).
 
 Alternativ die neue Version in einen frischen Ordner entpacken und `db/`, `uploads/` und `config.json` aus dem alten
 Ordner hineinkopieren.
@@ -100,22 +104,26 @@ Danach den Server neu starten. Den Ordner `data/` nicht löschen (z.B. nicht mit
 Die portable Version (`freethrow-scoreboard.exe` bzw. `freethrow-scoreboard`) braucht kein Start-Skript: Sie verhält
 sich immer wie mit `--host --open`, lauscht also im Netzwerk und öffnet Controller (`/controller`) und Anzeige (`/view`)
 im Standard-Browser. Mit `--no-open` bleibt der Browser zu. Der Server läuft weiter, bis sein Konsolenfenster
-geschlossen wird (Linux: `Strg+C` im Terminal). Die Windows-Version trägt das Favicon als Symbol und eigene
-Versionsinfos (Eigenschaften → Details); Unter Linux haben Programme kein eingebettetes Symbol.
+geschlossen wird (Linux/macOS: `Strg+C` bzw. `ctrl+C` im Terminal). Die Windows-Version trägt das Favicon als Symbol und
+eigene Versionsinfos (Eigenschaften → Details); unter Linux und macOS hat ein einzelnes Programm kein eingebettetes
+Symbol. Die Mac-Version ist nur ad hoc signiert (ohne Apple-Entwickler-ID, nicht notarisiert), daher warnt macOS beim
+ersten Start ([Anleitung](docs/Anleitung.md#installation)).
 
 ### Portable Version bauen
 
 ```bash
-npm run package          # beide Plattformen; nur eine: npm run package:win bzw. npm run package:linux
+npm run package          # Windows und Linux, auf einem Mac zusätzlich macOS
+npm run package:win      # nur eine Plattform; ebenso package:linux und package:mac (Apple Silicon und Intel)
 ```
 
-Das Ergebnis liegt in `release/scoreboard-win-x64/` bzw. `release/scoreboard-linux-x64/`: das Programm als Node
-[Single Executable Application](https://nodejs.org/api/single-executable-applications.html), die gebaute Oberfläche
-(`public/`), `LICENSE` und `THIRD_PARTY_LICENSES.txt`.
+Das Ergebnis liegt in `release/scoreboard-<plattform>/` (`win-x64`, `linux-x64`, `mac-arm64`, `mac-x64`): das Programm
+als Node [Single Executable Application](https://nodejs.org/api/single-executable-applications.html), die gebaute
+Oberfläche (`public/`), `LICENSE` und `THIRD_PARTY_LICENSES.txt`. Die Mac-Versionen lassen sich überall bauen, aber nur
+auf einem Mac signieren (`codesign`); ohne Signatur startet macOS sie nicht.
 
-Wird ein Versions-Tag gepusht, baut GitHub Actions beide Versionen und hängt sie an ein Release. Die Release-Notizen
-([scripts/release-notes.sh](scripts/release-notes.sh)) bestehen aus der Nachricht des Tags und darunter der Liste der
-Commits seit dem letzten Tag:
+Wird ein Versions-Tag gepusht, baut GitHub Actions alle Versionen (Windows und Linux unter Linux, macOS auf einem
+Mac-Runner) und hängt sie an ein Release. Die Release-Notizen ([scripts/release-notes.sh](scripts/release-notes.sh))
+bestehen aus der Nachricht des Tags und darunter der Liste der Commits seit dem letzten Tag:
 
 ```bash
 git tag -a v1.2.0 --cleanup=verbatim -F notes.md   # notes.md: Markdown, z. B. "## Neu" mit Stichpunkten

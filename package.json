@@ -9,6 +9,7 @@
     "package": "npm run build --prefix app && node scripts/package.js",
     "package:win": "npm run build --prefix app && node scripts/package.js win",
     "package:linux": "npm run build --prefix app && node scripts/package.js linux",
+    "package:mac": "npm run build --prefix app && node scripts/package.js mac",
     "generate:buzzer": "node scripts/generate-buzzer.mjs"
   },
   "author": "Lukas Berberich",

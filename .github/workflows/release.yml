@@ -1,8 +1,9 @@
-# Builds the portable scoreboard (scripts/package.js) for Windows and Linux.
-# - Push a version tag: creates a GitHub Release with both archives attached. Its notes (scripts/release-notes.sh) are
+# Builds the portable scoreboard (scripts/package.js) for Windows, Linux and macOS.
+# - Push a version tag: creates a GitHub Release with all archives attached. Its notes (scripts/release-notes.sh) are
 #   the annotated tag's message, then the commits since the previous v* tag. Keep Markdown headings with verbatim:
 #   git tag -a v1.2.0 --cleanup=verbatim -F notes.md && git push --tags
-# - "Run workflow" in the Actions tab: builds only and keeps the archives as a workflow artifact (test builds).
+# - "Run workflow" in the Actions tab: builds only and keeps the archives as workflow artifacts (test builds).
+# Windows and Linux are built on Linux; the Mac versions on a Mac, because only there they can be signed (codesign).
 name: Release
 
 on:
@@ -18,8 +19,6 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0 # whole history and tags, for the commit list in the release notes
 
       - uses: actions/setup-node@v4
         with:
@@ -33,7 +32,7 @@ jobs:
       - uses: actions/cache@v4
         with:
           path: build/node-cache
-          key: node-binaries-${{ hashFiles('package-lock.json') }}
+          key: node-binaries-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
 
       - name: Install dependencies
         run: |
@@ -55,28 +54,86 @@ jobs:
           tar -czf scoreboard-linux-x64.tar.gz scoreboard-linux-x64
           ls -lh
 
-      - name: Upload workflow artifact
-        if: github.event_name == 'workflow_dispatch'
-        uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v4
         with:
-          name: scoreboard-${{ github.sha }}
+          name: scoreboard-win-linux-${{ github.sha }}
           path: |
             release/scoreboard-win-x64.zip
             release/scoreboard-linux-x64.tar.gz
           retention-days: 30
 
+  build-mac:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            app/package-lock.json
+
+      # Node's macOS binaries (arm64 + x64) downloaded by scripts/package.js
+      - uses: actions/cache@v4
+        with:
+          path: build/node-cache
+          key: node-binaries-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+
+      - name: Install dependencies
+        run: |
+          npm ci
+          npm ci --prefix app
+
+      # runs the tests too (npm run build in app/), then builds and signs (ad hoc) both Mac versions
+      - name: Build packages
+        run: npm run package:mac
+
+      - name: Create archives
+        working-directory: release
+        env:
+          COPYFILE_DISABLE: 1 # no ._* metadata files in the archives
+        run: |
+          tar -czf scoreboard-mac-arm64.tar.gz scoreboard-mac-arm64
+          tar -czf scoreboard-mac-x64.tar.gz scoreboard-mac-x64
+          ls -lh
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: scoreboard-mac-${{ github.sha }}
+          path: |
+            release/scoreboard-mac-arm64.tar.gz
+            release/scoreboard-mac-x64.tar.gz
+          retention-days: 30
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [build, build-mac]
+    runs-on: ubuntu-latest
+    steps:
+      # whole history and tags, for the commit list in the release notes (before the download: checkout cleans the folder)
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: scoreboard-*-${{ github.sha }}
+          merge-multiple: true
+          path: release
+
+      # not in release/: everything there is attached to the release
       - name: Write release notes
-        if: startsWith(github.ref, 'refs/tags/v')
         run: |
           # checkout may keep the pushed tag as a lightweight tag; fetch the annotated one with its message
           git fetch --force origin "refs/tags/$GITHUB_REF_NAME:refs/tags/$GITHUB_REF_NAME"
-          scripts/release-notes.sh "$GITHUB_REF_NAME" > release/notes.md
-          cat release/notes.md
+          scripts/release-notes.sh "$GITHUB_REF_NAME" > "$RUNNER_TEMP/notes.md"
+          cat "$RUNNER_TEMP/notes.md"
 
       - name: Create GitHub Release
-        if: startsWith(github.ref, 'refs/tags/v')
         env:
           GH_TOKEN: ${{ github.token }}
         run: >
-          gh release create "$GITHUB_REF_NAME" release/scoreboard-win-x64.zip release/scoreboard-linux-x64.tar.gz
-          --title "$GITHUB_REF_NAME" --notes-file release/notes.md
+          gh release create "$GITHUB_REF_NAME" release/* --repo "$GITHUB_REPOSITORY" --title "$GITHUB_REF_NAME"
+          --notes-file "$RUNNER_TEMP/notes.md"

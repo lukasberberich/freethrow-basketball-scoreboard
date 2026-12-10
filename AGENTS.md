@@ -115,18 +115,23 @@ server in `app/`) and the compound `Launch Node + Front`, which starts both.
 
 ### Packaging
 
-`npm run package` (or `package:win` / `package:linux`) builds the client and runs
+`npm run package` (or `package:win` / `package:linux` / `package:mac`) builds the client and runs
 [scripts/package.js](scripts/package.js). The script:
 
 - bundles `app/server/main.js` (ESM) with esbuild into one CommonJS file (the SEA main; `import.meta.dirname` is defined
   as `""`, it is only used outside the package),
 - turns it into a Node Single Executable Application with `node --build-sea` (Node >= 25.5; the config's `executable` is
   the target's Node binary). That binary must be the _same_ version as the Node running the script (the Windows
-  `node.exe` is downloaded into `build/node-cache/`). npm scripts use the `node` npm dependency
+  `node.exe` and the macOS binaries are downloaded into `build/node-cache/`). npm scripts use the `node` npm dependency
   (`node_modules/.bin/node`), so its version is the one that gets shipped.
 - for Windows, first copies `node.exe` with our icon (`app/client/public/favicon.ico`) and version info
   (`brandWindowsBinary()`, devDependencies `resedit` + `pe-library`, pure JS, so it works on Linux CI; the version is
   the pushed tag, else the root `package.json` version) and uses that copy as the SEA base binary,
+- for macOS (`mac` = targets `mac-arm64` and `mac-x64`): `--build-sea` works on any host, but the executable must be
+  signed or Apple Silicon refuses to start it. On a Mac the script removes Node's signature from a copy of the base
+  binary and signs the result ad hoc (`codesign --sign -`, no Developer ID, not notarized, so Gatekeeper warns once, see
+  the manual). Elsewhere it only warns that the result is unsigned. The default run builds the Mac targets only on a
+  Mac.
 - writes `release/scoreboard-<platform>/` with the executable, `public/` (copy of `app/dist`), `LICENSE` and
   `THIRD_PARTY_LICENSES.txt`. `THIRD_PARTY_LICENSES.txt` is generated on every run (`getThirdPartyLicenses()`): Node's
   `LICENSE` (downloaded from GitHub into `build/node-cache/`), the license file of every production dependency of `app/`
@@ -134,13 +139,15 @@ server in `app/`) and the compound `Launch Node + Front`, which starts both.
   package without a license file gets the MIT template, any other license stops the build. New production dependencies
   are picked up automatically; code bundled from elsewhere must be added by hand.
 
-[.github/workflows/release.yml](.github/workflows/release.yml) runs `npm run package` on `ubuntu-latest`. A pushed `v*`
-tag creates a GitHub Release with `scoreboard-win-x64.zip` and `scoreboard-linux-x64.tar.gz`; a manual run
-(`workflow_dispatch`) only uploads them as a workflow artifact (30 days). The release notes come from
+[.github/workflows/release.yml](.github/workflows/release.yml) runs `npm run package` on `ubuntu-latest` (Windows,
+Linux) and `npm run package:mac` on `macos-latest` (signing needs `codesign`). Both jobs upload their archives as
+workflow artifacts (30 days); for a pushed `v*` tag a third job creates a GitHub Release with `scoreboard-win-x64.zip`,
+`scoreboard-linux-x64.tar.gz`, `scoreboard-mac-arm64.tar.gz` and `scoreboard-mac-x64.tar.gz`. Its notes come from
 [scripts/release-notes.sh](scripts/release-notes.sh): the annotated tag's message (signature stripped), then
-`## Änderungen im Detail` with the commit subjects since the previous `v*` tag (checkout uses `fetch-depth: 0`, and the
-tag is fetched again so it stays annotated). Tag with `git tag -a vX.Y.Z --cleanup=verbatim -F notes.md`: without
-`verbatim` Git strips lines starting with `#` (Markdown headings).
+`## Änderungen im Detail` with the commit subjects since the previous `v*` tag (the release job checks out with
+`fetch-depth: 0` and fetches the tag again so it stays annotated). Tag with
+`git tag -a vX.Y.Z --cleanup=verbatim -F notes.md`: without `verbatim` Git strips lines starting with `#` (Markdown
+headings).
 
 All server paths come from `resolvePaths()` in [app/server/paths.js](app/server/paths.js) (tested in `paths.test.js`).
 When packaged (`require('node:sea').isSea()`), `dataDir` is the executable's folder (so `db/`, `uploads/` and
