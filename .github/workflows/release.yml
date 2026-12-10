@@ -1,5 +1,7 @@
 # Builds the portable scoreboard (scripts/package.js) for Windows and Linux.
-# - Push a version tag (git tag v1.2.0 && git push --tags): creates a GitHub Release with both archives attached.
+# - Push a version tag: creates a GitHub Release with both archives attached. Its notes (scripts/release-notes.sh) are
+#   the annotated tag's message, then the commits since the previous v* tag. Keep Markdown headings with verbatim:
+#   git tag -a v1.2.0 --cleanup=verbatim -F notes.md && git push --tags
 # - "Run workflow" in the Actions tab: builds only and keeps the archives as a workflow artifact (test builds).
 name: Release
 
@@ -16,6 +18,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # whole history and tags, for the commit list in the release notes
 
       - uses: actions/setup-node@v4
         with:
@@ -61,10 +65,18 @@ jobs:
             release/scoreboard-linux-x64.tar.gz
           retention-days: 30
 
+      - name: Write release notes
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          # checkout may keep the pushed tag as a lightweight tag; fetch the annotated one with its message
+          git fetch --force origin "refs/tags/$GITHUB_REF_NAME:refs/tags/$GITHUB_REF_NAME"
+          scripts/release-notes.sh "$GITHUB_REF_NAME" > release/notes.md
+          cat release/notes.md
+
       - name: Create GitHub Release
         if: startsWith(github.ref, 'refs/tags/v')
         env:
           GH_TOKEN: ${{ github.token }}
         run: >
           gh release create "$GITHUB_REF_NAME" release/scoreboard-win-x64.zip release/scoreboard-linux-x64.tar.gz
-          --title "$GITHUB_REF_NAME" --generate-notes
+          --title "$GITHUB_REF_NAME" --notes-file release/notes.md

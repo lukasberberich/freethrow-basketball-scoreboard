@@ -34,7 +34,7 @@ stays outside.
 | `app/dist/`                | Built client (git-ignored, emptied by every `vite build`)                                              |
 | `data/`                    | Runtime data, git-ignored: `db/`, `uploads/`, `config.json`                                            |
 | [docs/](docs/)             | `Anleitung.md` (manual), `img/` (screenshots, logo)                                                    |
-| [scripts/](scripts/)       | `package.js` (portable build), `generate-buzzer.mjs` (buzzer MP3)                                      |
+| [scripts/](scripts/)       | `package.js` (portable build), `generate-buzzer.mjs` (buzzer MP3), `release-notes.sh`                  |
 | `build/`, `release/`       | Packaging output (git-ignored)                                                                         |
 
 The root `package.json` only holds tooling (esbuild, the `node` binary for packaging) and scripts that delegate to
@@ -136,7 +136,11 @@ server in `app/`) and the compound `Launch Node + Front`, which starts both.
 
 [.github/workflows/release.yml](.github/workflows/release.yml) runs `npm run package` on `ubuntu-latest`. A pushed `v*`
 tag creates a GitHub Release with `scoreboard-win-x64.zip` and `scoreboard-linux-x64.tar.gz`; a manual run
-(`workflow_dispatch`) only uploads them as a workflow artifact (30 days).
+(`workflow_dispatch`) only uploads them as a workflow artifact (30 days). The release notes come from
+[scripts/release-notes.sh](scripts/release-notes.sh): the annotated tag's message (signature stripped), then
+`## Änderungen im Detail` with the commit subjects since the previous `v*` tag (checkout uses `fetch-depth: 0`, and the
+tag is fetched again so it stays annotated). Tag with `git tag -a vX.Y.Z --cleanup=verbatim -F notes.md`: without
+`verbatim` Git strips lines starting with `#` (Markdown headings).
 
 All server paths come from `resolvePaths()` in [app/server/paths.js](app/server/paths.js) (tested in `paths.test.js`).
 When packaged (`require('node:sea').isSea()`), `dataDir` is the executable's folder (so `db/`, `uploads/` and

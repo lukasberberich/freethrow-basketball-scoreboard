@@ -113,8 +113,18 @@ Das Ergebnis liegt in `release/scoreboard-win-x64/` bzw. `release/scoreboard-lin
 [Single Executable Application](https://nodejs.org/api/single-executable-applications.html), die gebaute Oberfläche
 (`public/`), `LICENSE` und `THIRD_PARTY_LICENSES.txt`.
 
-Wird ein Versions-Tag gepusht (`git tag v1.2.0 && git push --tags`), baut GitHub Actions beide Versionen und hängt sie
-an ein Release. Ein Test-Build ohne Release: _Actions_ → _Release_ → _Run workflow_ (Dateien 30 Tage am Lauf verfügbar).
+Wird ein Versions-Tag gepusht, baut GitHub Actions beide Versionen und hängt sie an ein Release. Die Release-Notizen
+([scripts/release-notes.sh](scripts/release-notes.sh)) bestehen aus der Nachricht des Tags und darunter der Liste der
+Commits seit dem letzten Tag:
+
+```bash
+git tag -a v1.2.0 --cleanup=verbatim -F notes.md   # notes.md: Markdown, z. B. "## Neu" mit Stichpunkten
+git push --tags
+```
+
+`--cleanup=verbatim` ist nötig, weil Git sonst Zeilen mit `#` (Markdown-Überschriften) aus der Nachricht entfernt. Ohne
+Nachricht (`git tag v1.2.0`) gibt es nur die Commit-Liste. Ein Test-Build ohne Release: _Actions_ → _Release_ → _Run
+workflow_ (Dateien 30 Tage am Lauf verfügbar).
 
 ## Sicherheit
 
