@@ -63,7 +63,9 @@ jobs:
           retention-days: 30
 
   build-mac:
-    runs-on: macos-latest
+    # Intel, not macos-latest (arm64): the arm64 runners often get no free machine (job cancelled after 15 min, "not
+    # acquired by Runner"). The script builds and signs both Mac versions on either architecture.
+    runs-on: macos-26-intel
     steps:
       - uses: actions/checkout@v4
 

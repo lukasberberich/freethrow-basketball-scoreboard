@@ -140,12 +140,12 @@ server in `app/`) and the compound `Launch Node + Front`, which starts both.
   are picked up automatically; code bundled from elsewhere must be added by hand.
 
 [.github/workflows/release.yml](.github/workflows/release.yml) runs `npm run package` on `ubuntu-latest` (Windows,
-Linux) and `npm run package:mac` on `macos-latest` (signing needs `codesign`). Both jobs upload their archives as
-workflow artifacts (30 days); for a pushed `v*` tag a third job creates a GitHub Release with `scoreboard-win-x64.zip`,
-`scoreboard-linux-x64.tar.gz`, `scoreboard-mac-arm64.tar.gz` and `scoreboard-mac-x64.tar.gz`. Its notes come from
-[scripts/release-notes.sh](scripts/release-notes.sh): the annotated tag's message (signature stripped), then
-`## Änderungen im Detail` with the commit subjects since the previous `v*` tag (the release job checks out with
-`fetch-depth: 0` and fetches the tag again so it stays annotated). Tag with
+Linux) and `npm run package:mac` on `macos-26-intel` (signing needs `codesign`; the arm64 `macos-latest` runners often
+were not available). Both jobs upload their archives as workflow artifacts (30 days); for a pushed `v*` tag a third job
+creates a GitHub Release with `scoreboard-win-x64.zip`, `scoreboard-linux-x64.tar.gz`, `scoreboard-mac-arm64.tar.gz` and
+`scoreboard-mac-x64.tar.gz`. Its notes come from [scripts/release-notes.sh](scripts/release-notes.sh): the annotated
+tag's message (signature stripped), then `## Änderungen im Detail` with the commit subjects since the previous `v*` tag
+(the release job checks out with `fetch-depth: 0` and fetches the tag again so it stays annotated). Tag with
 `git tag -a vX.Y.Z --cleanup=verbatim -F notes.md`: without `verbatim` Git strips lines starting with `#` (Markdown
 headings).
 
