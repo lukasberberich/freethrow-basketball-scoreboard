@@ -1,6 +1,6 @@
 {
   "name": "freethrow-basketball-scoreboard",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "description": "FreeThrow - free open-source basketball scoreboard for clubs. Tooling around the scoreboard (packaging, scripts). The program itself lives in app/.",
   "scripts": {
