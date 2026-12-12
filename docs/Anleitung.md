@@ -241,6 +241,12 @@ Bei der Liste der Sponsoren gibt es folgende Möglichkeiten der Interaktion:
   alle Sponsoren nacheinander.
 - Minus-Knopf: Bei jedem Eintrag in der Liste der Sponsoren kann auf einen Minus-Knopf geklickt werden. Durch diesen
   wird der Sponsor aus der Liste entfernt.
+- Suchfeld: Über der Liste filtert das Suchfeld die Sponsoren nach ihrem Dateinamen. Groß-/Kleinschreibung, Umlaute
+  (`Müller` findet `Mueller.png`) und Trennzeichen (`_`, `-`) spielen dabei keine Rolle; bei mehreren Wörtern müssen
+  alle vorkommen. Das X im Feld oder die Escape-Taste leert die Suche. Mit Enter, Escape oder nach drei Sekunden ohne
+  Tippen verlässt der Cursor das Suchfeld, damit die Leertaste wieder die Spielzeit startet und stoppt. Beim Hochladen
+  wird die Suche geleert, damit die neuen Sponsoren sichtbar sind. Die Liste zeigt alle (gefilterten) Sponsoren und
+  lässt sich scrollen. Der Play-Knopf spielt immer alle Sponsoren ab, nicht nur die gefilterten.
 
 ### Soundboard
 
@@ -274,7 +280,10 @@ Mit einem Klick auf den Knopf öffnet sich ein Dialog mit je einer Spalte für d
   "LOGO HOCHLADEN" öffnet sich der Datei-Explorer, in dem ein oder mehrere neue Bilder ausgewählt werden können; sie
   erscheinen danach in beiden Spalten, das zuletzt hochgeladene ist für dieses Team gleich ausgewählt. Mit dem roten ×
   an einem Logo wird es nach einer Rückfrage sofort gelöscht (nicht erst mit "Übernehmen"); Teams, die es verwenden,
-  haben danach kein Logo mehr.
+  haben danach kein Logo mehr. Das Suchfeld über den Logos filtert sie nach dem Dateinamen, nach denselben Regeln wie
+  bei der [Sponsoren-Liste](#sponsoren-liste); jede Spalte hat ihre eigene Suche. Die Basketball-Kachel und das
+  ausgewählte Logo bleiben immer sichtbar; beim Hochladen werden beide Suchen geleert. Es lohnt sich also, Logos nach
+  dem Verein zu benennen (z. B. `TSV_Musterstadt.png`).
 
 Erst mit "Übernehmen" werden die Änderungen gespeichert:
 

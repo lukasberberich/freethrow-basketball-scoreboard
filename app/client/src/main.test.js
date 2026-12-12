@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   BASKETBALL_LOGO_URL,
+  filterFileNames,
   getColorScheme,
   getContrastTextColor,
   getLeftTeam,
@@ -205,5 +206,54 @@ describe('getMainStyle', () => {
       background: 'var(--display-background) center / cover no-repeat url("/backgrounds/hall.jpg?v=42")',
       color: '#000000',
     });
+  });
+});
+
+describe('filterFileNames', () => {
+  const names = ['Autohaus_Mueller.png', 'Baeckerei-Schmidt.jpg', 'Sparkasse.webp', 'Mueller_Bau.png'];
+
+  it('keeps the whole list for an empty or missing query', () => {
+    expect(filterFileNames(names, '')).toEqual(names);
+    expect(filterFileNames(names, '   ')).toEqual(names);
+    expect(filterFileNames(names, null)).toEqual(names);
+  });
+
+  it('ignores case and keeps the order', () => {
+    expect(filterFileNames(names, 'MUELLER')).toEqual(['Autohaus_Mueller.png', 'Mueller_Bau.png']);
+  });
+
+  it('finds transliterated umlauts when typed with umlauts', () => {
+    expect(filterFileNames(names, 'Müller')).toEqual(['Autohaus_Mueller.png', 'Mueller_Bau.png']);
+    expect(filterFileNames(names, 'bäck')).toEqual(['Baeckerei-Schmidt.jpg']);
+  });
+
+  it('ignores separators in names and query', () => {
+    expect(filterFileNames(names, 'autohausmueller')).toEqual(['Autohaus_Mueller.png']);
+    expect(filterFileNames(names, 'baeckerei_schmidt')).toEqual(['Baeckerei-Schmidt.jpg']);
+  });
+
+  it('requires every word of the query', () => {
+    expect(filterFileNames(names, 'mueller bau')).toEqual(['Mueller_Bau.png']);
+    expect(filterFileNames(names, 'mueller sparkasse')).toEqual([]);
+  });
+
+  it('finds file extensions and ignores accents', () => {
+    expect(filterFileNames(names, '.png')).toEqual(['Autohaus_Mueller.png', 'Mueller_Bau.png']);
+    expect(filterFileNames(['Cafe_Lena.png'], 'Café')).toEqual(['Cafe_Lena.png']);
+  });
+
+  it('returns an empty list when nothing matches', () => {
+    expect(filterFileNames(names, 'xyz')).toEqual([]);
+  });
+
+  it('always keeps the given name, in its place', () => {
+    expect(filterFileNames(names, 'mueller', 'Sparkasse.webp')).toEqual([
+      'Autohaus_Mueller.png',
+      'Sparkasse.webp',
+      'Mueller_Bau.png',
+    ]);
+    expect(filterFileNames(names, 'xyz', 'Sparkasse.webp')).toEqual(['Sparkasse.webp']);
+    expect(filterFileNames(names, 'xyz', null)).toEqual([]);
+    expect(filterFileNames(names, 'xyz', 'Gibts_nicht.png')).toEqual([]);
   });
 });

@@ -154,7 +154,7 @@ dialog p {
   opacity: 0.85;
 }
 
-dialog .hint {
+.hint {
   opacity: 0.7;
 }
 
@@ -677,4 +677,41 @@ fieldset:disabled .btn {
   --bs-btn-active-border-color: var(--negative-active);
   --bs-btn-disabled-bg: var(--negative);
   --bs-btn-disabled-border-color: var(--negative);
+}
+
+/* SearchField.jsx: search input with its own clear button (✕) at the end. :is(#main, dialog) lifts the rules above the
+   controller's `#main button:not(.btn)` and the dialog's `dialog input:not(...)`. */
+.search-field {
+  position: relative;
+  display: flex;
+}
+
+:is(#main, dialog) .search-field input[type='search'] {
+  flex: 1;
+  min-width: 0;
+  padding-left: 8px;
+  padding-right: 32px;
+  color: inherit;
+}
+
+.search-field input::-webkit-search-cancel-button {
+  appearance: none;
+}
+
+:is(#main, dialog) .search-field button.clear-search {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 32px;
+  min-height: 0;
+  padding: 0;
+  border: none;
+  border-radius: 0 6px 6px 0;
+  background: transparent;
+  color: inherit;
+}
+
+:is(#main, dialog) .search-field button.clear-search:hover {
+  background: var(--neutral-hover);
 }

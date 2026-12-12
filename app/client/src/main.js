@@ -3,6 +3,7 @@ export { ACTIONS, READ_ACTIONS, GAMETIME_DB_KEY } from '../../shared/actions.js'
 // soundboard helpers (also used by the server)
 export * from '../../shared/soundboard.js';
 export { safeFileName } from '../../shared/filenames.js';
+import { transliterate } from '../../shared/filenames.js';
 
 import { uploadSrc } from './uploads.js';
 
@@ -158,6 +159,46 @@ export const BASKETBALL_LOGO_SVG = `<svg xmlns="http://www.w3.org/2000/svg" widt
 </g>
 </svg>`;
 export const BASKETBALL_LOGO_URL = 'data:image/svg+xml,' + encodeURIComponent(BASKETBALL_LOGO_SVG);
+
+/**
+ * Text reduced for searching file names: umlauts transliterated as in safeFileName (ä → ae), other accents dropped,
+ * lower case, everything except letters and digits removed. So "Müller GmbH" finds "Mueller_GmbH.png".
+ *
+ * @param {string} text
+ * @returns {string}
+ */
+function searchKey(text) {
+  return transliterate(text)
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, '');
+}
+
+/**
+ * The file names that match a search: every word of `query` (split at spaces) must occur in the name, ignoring case,
+ * umlaut spelling (ü = ue) and separators (`_`, `-`, `.`). An empty query keeps the whole list. The order is kept.
+ * `keep` (e.g. the selected logo) stays in the list even when it does not match.
+ *
+ * @param {string[]} names
+ * @param {string | null | undefined} query
+ * @param {string | null} [keep]
+ * @returns {string[]}
+ */
+export function filterFileNames(names, query, keep = null) {
+  const words = String(query ?? '')
+    .split(/\s+/)
+    .map(searchKey)
+    .filter((w) => w !== '');
+  if (words.length === 0) {
+    return names;
+  }
+  return names.filter((name) => {
+    if (name === keep) {
+      return true;
+    }
+    const key = searchKey(name);
+    return words.every((w) => key.includes(w));
+  });
+}
 
 /**
  * A logo value from the server or DB as file name, or null for "no logo" (null, '', and the strings 'null' /

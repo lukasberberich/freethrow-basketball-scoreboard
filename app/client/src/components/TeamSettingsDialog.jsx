@@ -1,9 +1,10 @@
-import { createEffect, createSignal, For, on, Show } from 'solid-js';
+import { createEffect, createMemo, createSignal, For, on, Show } from 'solid-js';
 import * as m from '../main';
 import { UPLOAD_IMAGE_ACCEPT } from '../images';
 import { fileSrc } from '../uploadVersions';
 import { dropFiles } from '../dropFiles';
 import { LoadingSpinner } from './LoadingSpinner';
+import { SearchField } from './SearchField';
 import { DANGER_DIALOG_STYLE, openConfirmDialog } from './ConfirmDialog';
 
 const TEAMS = [
@@ -68,6 +69,8 @@ function isSelectedLogo(team, logo) {
 export function TeamSettingsDialog() {
   let dialog;
   const uploadInputs = {};
+  /** setSearch of both columns: an upload clears both searches, so the new logo is visible in both */
+  const searchSetters = {};
   createEffect(on(open, (v) => (v ? dialog.showModal() : dialog.close())));
 
   return (
@@ -80,103 +83,122 @@ export function TeamSettingsDialog() {
 
           <div class="teams">
             <For each={TEAMS}>
-              {(team) => (
-                <section
-                  class="team"
-                  data-drop-label={`LOGO FÜR ${team.title}`}
-                  {...dropFiles(
-                    () => uploadInputs[team.key],
-                    () => loading().home || loading().away,
-                  )}
-                >
-                  <div class="team-title">{team.title}</div>
-                  <div class="hint">{team.hint}</div>
+              {(team) => {
+                // logo search per column, empty on every open (the body is re-created under <Show when={open()}>);
+                // the "KEIN LOGO" tile and the team's selected logo are always shown
+                const [search, setSearch] = createSignal('');
+                searchSetters[team.key] = setSearch;
+                const matches = createMemo(() => m.filterFileNames(availableLogos(), search()));
+                const logos = createMemo(() =>
+                  m.filterFileNames(availableLogos(), search(), m.normalizeLogo(teams()[team.key].logo)),
+                );
+                return (
+                  <section
+                    class="team"
+                    data-drop-label={`LOGO FÜR ${team.title}`}
+                    {...dropFiles(
+                      () => uploadInputs[team.key],
+                      () => loading().home || loading().away,
+                    )}
+                  >
+                    <div class="team-title">{team.title}</div>
+                    <div class="hint">{team.hint}</div>
 
-                  <label for={`team-name-${team.key}`}>NAME</label>
-                  <input
-                    id={`team-name-${team.key}`}
-                    type="text"
-                    class="name"
-                    maxLength={40}
-                    value={teams()[team.key].name}
-                    onInput={(e) => setTeamValue(team.key, 'name', e.currentTarget.value)}
-                  />
-
-                  <div class="color-row">
-                    <label for={`team-color-${team.key}`}>FARBE</label>
+                    <label for={`team-name-${team.key}`}>NAME</label>
                     <input
-                      id={`team-color-${team.key}`}
-                      type="color"
-                      value={teams()[team.key].color}
-                      onInput={(e) => setTeamValue(team.key, 'color', e.currentTarget.value)}
+                      id={`team-name-${team.key}`}
+                      type="text"
+                      class="name"
+                      maxLength={40}
+                      value={teams()[team.key].name}
+                      onInput={(e) => setTeamValue(team.key, 'name', e.currentTarget.value)}
                     />
-                  </div>
 
-                  <label>LOGO</label>
-                  <div class="logos">
+                    <div class="color-row">
+                      <label for={`team-color-${team.key}`}>FARBE</label>
+                      <input
+                        id={`team-color-${team.key}`}
+                        type="color"
+                        value={teams()[team.key].color}
+                        onInput={(e) => setTeamValue(team.key, 'color', e.currentTarget.value)}
+                      />
+                    </div>
+
+                    <label>LOGO</label>
+                    <SearchField placeholder="LOGOS SUCHEN" value={search()} onChange={setSearch} />
+                    <div class="logos">
+                      <button
+                        type="button"
+                        class="logo"
+                        classList={{ selected: isSelectedLogo(team.key, null) }}
+                        title="KEIN LOGO (Basketball wird angezeigt)"
+                        onClick={() => setTeamValue(team.key, 'logo', null)}
+                      >
+                        <img src={m.BASKETBALL_LOGO_URL} alt="KEIN LOGO" />
+                      </button>
+                      <For each={logos()}>
+                        {(logo) => (
+                          <div class="logo-tile">
+                            <button
+                              type="button"
+                              class="logo"
+                              classList={{ selected: isSelectedLogo(team.key, logo) }}
+                              title={logo}
+                              onClick={() => setTeamValue(team.key, 'logo', logo)}
+                            >
+                              <img src={fileSrc('logos', logo)} alt={logo} />
+                            </button>
+                            <button
+                              type="button"
+                              class="remove"
+                              title="Logo entfernen"
+                              onClick={() => confirmDeleteLogo(logo)}
+                            >
+                              ×
+                            </button>
+                          </div>
+                        )}
+                      </For>
+                      <Show when={loading()[team.key]}>
+                        <div class="logo loading">
+                          <LoadingSpinner color="currentColor" size="32" />
+                        </div>
+                      </Show>
+                    </div>
+                    <Show when={availableLogos().length > 0 && matches().length === 0}>
+                      <div class="hint">KEINE TREFFER</div>
+                    </Show>
                     <button
                       type="button"
-                      class="logo"
-                      classList={{ selected: isSelectedLogo(team.key, null) }}
-                      title="KEIN LOGO (Basketball wird angezeigt)"
-                      onClick={() => setTeamValue(team.key, 'logo', null)}
+                      class="btn upload"
+                      // both teams share the logo list: one upload at a time
+                      disabled={loading().home || loading().away}
+                      onClick={() => uploadInputs[team.key].click()}
                     >
-                      <img src={m.BASKETBALL_LOGO_URL} alt="KEIN LOGO" />
+                      LOGO HOCHLADEN
                     </button>
-                    <For each={availableLogos()}>
-                      {(logo) => (
-                        <div class="logo-tile">
-                          <button
-                            type="button"
-                            class="logo"
-                            classList={{ selected: isSelectedLogo(team.key, logo) }}
-                            title={logo}
-                            onClick={() => setTeamValue(team.key, 'logo', logo)}
-                          >
-                            <img src={fileSrc('logos', logo)} alt={logo} />
-                          </button>
-                          <button
-                            type="button"
-                            class="remove"
-                            title="Logo entfernen"
-                            onClick={() => confirmDeleteLogo(logo)}
-                          >
-                            ×
-                          </button>
-                        </div>
-                      )}
-                    </For>
-                    <Show when={loading()[team.key]}>
-                      <div class="logo loading">
-                        <LoadingSpinner color="currentColor" size="32" />
-                      </div>
-                    </Show>
-                  </div>
-                  <button
-                    type="button"
-                    class="btn upload"
-                    // both teams share the logo list: one upload at a time
-                    disabled={loading().home || loading().away}
-                    onClick={() => uploadInputs[team.key].click()}
-                  >
-                    LOGO HOCHLADEN
-                  </button>
-                  <div class="hint drop-hint">oder Bilder in diese Spalte ziehen</div>
-                  <input
-                    type="file"
-                    accept={UPLOAD_IMAGE_ACCEPT}
-                    multiple
-                    ref={(el) => (uploadInputs[team.key] = el)}
-                    onChange={() =>
-                      uploadLogo(
-                        uploadInputs[team.key],
-                        (v) => setLoading({ ...loading(), [team.key]: v }),
-                        (logo) => setTeamValue(team.key, 'logo', logo),
-                      )
-                    }
-                  />
-                </section>
-              )}
+                    <div class="hint drop-hint">oder Bilder in diese Spalte ziehen</div>
+                    <input
+                      type="file"
+                      accept={UPLOAD_IMAGE_ACCEPT}
+                      multiple
+                      ref={(el) => (uploadInputs[team.key] = el)}
+                      onChange={() =>
+                        uploadLogo(
+                          uploadInputs[team.key],
+                          (v) => {
+                            if (v) {
+                              Object.values(searchSetters).forEach((set) => set(''));
+                            }
+                            setLoading({ ...loading(), [team.key]: v });
+                          },
+                          (logo) => setTeamValue(team.key, 'logo', logo),
+                        )
+                      }
+                    />
+                  </section>
+                );
+              }}
             </For>
           </div>
 
@@ -329,8 +351,9 @@ export function TeamSettingsDialog() {
   justify-content: center;
 }
 
+/* at the bottom of the column, so both upload buttons line up even when one logo list is shorter (search) */
 .team-settings-dialog button.upload {
-  margin-top: 4px;
+  margin-top: auto;
 }
 
 .team-settings-dialog .drop-hint {

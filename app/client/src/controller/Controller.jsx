@@ -1,4 +1,4 @@
-import { createEffect, createSignal, For, Index, on, Show } from 'solid-js';
+import { createEffect, createMemo, createSignal, For, Index, on, Show } from 'solid-js';
 import * as m from '../main';
 import * as g from '../gametime';
 import * as c from '../clocklogic';
@@ -15,6 +15,7 @@ import { openSoundboardSettingsDialog, SoundboardSettingsDialog } from '../compo
 import { MetaProvider, Title } from '@solidjs/meta';
 import { LoadingSpinner } from '../components/LoadingSpinner';
 import { NonFocusableButton } from '../components/NonFocusableButton';
+import { SearchField } from '../components/SearchField';
 import { TeamLogo } from '../components/TeamLogo';
 import { fileSrc, updateUploadVersions } from '../uploadVersions';
 import { dropFiles, preventFileDropNavigation } from '../dropFiles';
@@ -82,7 +83,8 @@ export function Controller() {
   });
 
   let [sponsorsList, setSponsorsList] = createSignal([]);
-  let [displayedSponsorsPage, setDisplayedSponsorsPage] = createSignal(1);
+  let [sponsorSearch, setSponsorSearch] = createSignal('');
+  const filteredSponsors = createMemo(() => m.filterFileNames(sponsorsList(), sponsorSearch()));
   let [sponsorsLoading, setSponsorsLoading] = createSignal(false);
   let [sponsorOfTheDay, setSponsorOfTheDay] = createSignal(null);
   let [sponsorsPlaying, setSponsorsPlaying] = createSignal(false);
@@ -476,7 +478,13 @@ export function Controller() {
       m.ACTIONS.UPLOAD.SPONSOR.ADD,
       sponsorsList(),
       (filename) => setSponsorsList(addUploadedFiles(sponsorsList(), [filename])),
-      setSponsorsLoading,
+      (loading) => {
+        // an active search could hide the new sponsors
+        if (loading) {
+          setSponsorSearch('');
+        }
+        setSponsorsLoading(loading);
+      },
     );
   }
 
@@ -1227,16 +1235,19 @@ export function Controller() {
             ref={uploadSponsorInput}
             onChange={() => uploadSponsor()}
           />
+          <SearchField
+            id="sponsors-search"
+            class="rs-1 c-2"
+            placeholder="SPONSOREN SUCHEN"
+            value={sponsorSearch()}
+            onChange={setSponsorSearch}
+            releaseFocus
+          />
           <div id="sponsors-list" class="rs-11 c-2">
-            <For
-              each={sponsorsList().slice(
-                5 * (displayedSponsorsPage() - 1),
-                Math.min(5 * displayedSponsorsPage(), sponsorsList().length),
-              )}
-            >
+            <For each={filteredSponsors()}>
               {(f) => (
                 <div class="rs-1 cs-1" value={f}>
-                  <img src={fileSrc('sponsors', f)} />
+                  <img src={fileSrc('sponsors', f)} loading="lazy" decoding="async" />
                   <span>{f}</span>
                   <Show
                     when={sponsorOfTheDay() === f}
@@ -1250,6 +1261,9 @@ export function Controller() {
                 </div>
               )}
             </For>
+            <Show when={sponsorsList().length > 0 && filteredSponsors().length === 0}>
+              <p class="hint">KEINE TREFFER</p>
+            </Show>
             <Show when={sponsorsLoading()}>
               <div class="loading-container">
                 <LoadingSpinner color={controllerTextColor()} size="50" />
@@ -1257,41 +1271,6 @@ export function Controller() {
               </div>
             </Show>
           </div>
-          <Show when={sponsorsList().length > 5}>
-            <div id="sponsors-pagination" class="rs-1 c-2">
-              <NonFocusableButton
-                class="font-bold fs-2 next"
-                onClick={() => setDisplayedSponsorsPage(displayedSponsorsPage() > 1 ? displayedSponsorsPage() - 1 : 1)}
-                label="<"
-              />
-              <For
-                each={[
-                  ...Array(Math.ceil(sponsorsList().length / 5))
-                    .keys()
-                    .map((k) => k + 1),
-                ]}
-              >
-                {(page) => (
-                  <NonFocusableButton
-                    class="font-bold fs-2"
-                    onClick={() => setDisplayedSponsorsPage(page)}
-                    label={page}
-                  />
-                )}
-              </For>
-              <NonFocusableButton
-                class="font-bold fs-2 prev"
-                onClick={() =>
-                  setDisplayedSponsorsPage(
-                    displayedSponsorsPage() < Math.ceil(sponsorsList().length / 5)
-                      ? displayedSponsorsPage() + 1
-                      : displayedSponsorsPage(),
-                  )
-                }
-                label=">"
-              />
-            </div>
-          </Show>
         </div>
         {/* buttons configured in SOUNDBOARD-EINSTELLUNGEN (config.json); a second click stops the sound */}
         <div id="soundboard" class="rs-4 cs-4">
@@ -1564,7 +1543,8 @@ export function Controller() {
 }
 
 #sponsors-list {
-  overflow-y: scroll;
+  min-height: 0;
+  overflow-y: auto;
 }
 
 #soundboard {
@@ -1762,15 +1742,13 @@ export function Controller() {
   max-width: 100%;
 }
 
-#sponsors-pagination {
-  display: flex;
-  justify-content: center;
-  button {
-    flex: 0 0 48px;
-  }
-  .next, .prev {
-    flex: 0 0 48px;
-  }
+#sponsors-search {
+  min-height: 0;
+}
+
+#sponsors-list .hint {
+  margin: 0;
+  padding: 8px;
 }
 
 input {
