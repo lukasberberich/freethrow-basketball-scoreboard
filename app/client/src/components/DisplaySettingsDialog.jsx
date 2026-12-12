@@ -16,7 +16,7 @@ const [selectedMirrored, setSelectedMirrored] = createSignal(false);
 // CONFIG.CONTROLLER_SWAPPED (read only here, set in the team settings): the preview follows the controller like /view
 const [controllerSwapped, setControllerSwapped] = createSignal(false);
 const previewLeftTeam = () => m.getLeftTeam(controllerSwapped(), selectedMirrored());
-const [selectedTextColor, setSelectedTextColor] = createSignal('#000000');
+const [selectedTextColor, setSelectedTextColor] = createSignal(m.DEFAULT_DISPLAY_TEXT_COLOR);
 const [loading, setLoading] = createSignal(false);
 let availableBackgrounds = () => [];
 let uploadBackground = () => {};
@@ -44,7 +44,7 @@ export function openDisplaySettingsDialog(
   setSelectedDefault(current.defaultBackground || null);
   setSelectedMirrored(!!current.mirrored);
   setControllerSwapped(!!current.controllerSwapped);
-  setSelectedTextColor(current.textColor || '#000000');
+  setSelectedTextColor(current.textColor || m.DEFAULT_DISPLAY_TEXT_COLOR);
   availableBackgrounds = availableBackgroundsFn;
   uploadBackground = uploadBackgroundFn;
   deleteBackground = deleteBackgroundFn;
@@ -57,12 +57,12 @@ function confirmDeleteBackground(filename) {
     `HINTERGRUND "${filename}" WIRKLICH ENTFERNEN?`,
     () => {
       deleteBackground(filename);
-      if (selectedDefault() === filename) {
-        setSelectedDefault(null);
-      }
-      if (selectedBackground() === filename) {
-        setSelectedBackground(selectedDefault() ?? '');
-      }
+      const next = m.backgroundAfterDelete(
+        { background: selectedBackground(), defaultBackground: selectedDefault() },
+        filename,
+      );
+      setSelectedDefault(next.defaultBackground);
+      setSelectedBackground(next.background);
     },
     DANGER_DIALOG_STYLE,
   );

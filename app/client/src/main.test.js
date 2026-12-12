@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
+  backgroundAfterDelete,
   BASKETBALL_LOGO_URL,
   filterFileNames,
   getColorScheme,
@@ -255,5 +256,32 @@ describe('filterFileNames', () => {
     expect(filterFileNames(names, 'xyz', 'Sparkasse.webp')).toEqual(['Sparkasse.webp']);
     expect(filterFileNames(names, 'xyz', null)).toEqual([]);
     expect(filterFileNames(names, 'xyz', 'Gibts_nicht.png')).toEqual([]);
+  });
+});
+
+describe('backgroundAfterDelete', () => {
+  it('keeps everything when another file is deleted', () => {
+    expect(backgroundAfterDelete({ background: 'a.jpg', defaultBackground: 'b.jpg' }, 'c.jpg')).toEqual({
+      background: 'a.jpg',
+      defaultBackground: 'b.jpg',
+    });
+  });
+
+  it('falls back to the default when the current background is deleted', () => {
+    expect(backgroundAfterDelete({ background: 'a.jpg', defaultBackground: 'b.jpg' }, 'a.jpg')).toEqual({
+      background: 'b.jpg',
+      defaultBackground: 'b.jpg',
+    });
+  });
+
+  it('clears the default, and the current background with it when they are the same file', () => {
+    expect(backgroundAfterDelete({ background: 'a.jpg', defaultBackground: 'a.jpg' }, 'a.jpg')).toEqual({
+      background: '',
+      defaultBackground: null,
+    });
+    expect(backgroundAfterDelete({ background: 'c.jpg', defaultBackground: 'a.jpg' }, 'a.jpg')).toEqual({
+      background: 'c.jpg',
+      defaultBackground: null,
+    });
   });
 });

@@ -15,11 +15,18 @@ export function BaseView(props) {
     gameSettings: g.DEFAULT_SETTINGS,
   });
 
-  let gameClockIntervall = null;
-  let timeoutClockIntervall = null;
+  // local countdowns: field in state.time -> its interval while running
+  const clockIntervals = { gameClock: null, timeoutClock: null };
 
-  const webSocketServerUrl = `ws://${window.location.hostname}:8080`;
-  const websocket = new ReconnectingWebSocket(webSocketServerUrl);
+  // numeric team fields: action -> [team, field]
+  const TEAM_NUMBERS = {
+    [m.ACTIONS.HOME.FOULS]: ['home', 'fouls'],
+    [m.ACTIONS.AWAY.FOULS]: ['away', 'fouls'],
+    [m.ACTIONS.HOME.TOL]: ['home', 'tol'],
+    [m.ACTIONS.AWAY.TOL]: ['away', 'tol'],
+  };
+
+  const websocket = new ReconnectingWebSocket(m.getWebSocketUrl());
 
   websocket.onopen = () => init();
 
@@ -50,46 +57,38 @@ export function BaseView(props) {
   websocket.onmessage = (event) => {
     var { action, value, time, filename } = JSON.parse(event.data);
 
+    if (TEAM_NUMBERS[action]) {
+      setState(...TEAM_NUMBERS[action], Number(value));
+      return;
+    }
+
     switch (action) {
       case m.ACTIONS.UPLOAD.VERSIONS:
         updateUploadVersions(value);
         break;
       case m.ACTIONS.HOME.POINTS:
-        setFieldAnimate(
-          state.home.points,
-          (v) => setState('home', 'points', v),
-          '#home .points-container',
-          Number(value),
-          state.time.period > 0,
-        );
+        setPointsAnimated('home', Number(value));
         break;
       case m.ACTIONS.AWAY.POINTS:
-        setFieldAnimate(
-          state.away.points,
-          (v) => setState('away', 'points', v),
-          '#away .points-container',
-          Number(value),
-          state.time.period > 0,
-        );
+        setPointsAnimated('away', Number(value));
         break;
       case m.ACTIONS.TIME.GAMECLOCK.SET:
       case m.ACTIONS.TIME.GAMECLOCK.PAUSE:
-        startStopSetTime(value, action);
+      case m.GAMETIME_DB_KEY:
+        setClock('gameClock', value, false);
         break;
       case m.ACTIONS.TIME.GAMECLOCK.START:
-        var newTimer = m.getNewTimerToStart(value, time);
-        startStopSetTime(newTimer, action);
-        break;
-      case m.GAMETIME_DB_KEY:
-        startStopSetTime(value, m.ACTIONS.TIME.GAMECLOCK.SET);
+        setClock('gameClock', m.getNewTimerToStart(value, time), true);
         break;
       case m.ACTIONS.TIME.IS_PAUSE:
         setState('time', 'isCurrentlyPause', value);
         break;
       case m.ACTIONS.TIME.TIMEOUT.SET:
       case m.ACTIONS.TIME.TIMEOUT.PAUSE:
+        setClock('timeoutClock', value, false);
+        break;
       case m.ACTIONS.TIME.TIMEOUT.START:
-        startStopSetTime(value, action);
+        setClock('timeoutClock', value, true);
         break;
       case m.ACTIONS.TIME.PERIOD:
         setState('time', 'period', Number(value));
@@ -103,18 +102,6 @@ export function BaseView(props) {
         break;
       case m.ACTIONS.AWAY.LOGO:
         setState('away', 'logo', m.normalizeLogo(value));
-        break;
-      case m.ACTIONS.HOME.FOULS:
-        setState('home', 'fouls', Number(value));
-        break;
-      case m.ACTIONS.AWAY.FOULS:
-        setState('away', 'fouls', Number(value));
-        break;
-      case m.ACTIONS.HOME.TOL:
-        setState('home', 'tol', Number(value));
-        break;
-      case m.ACTIONS.AWAY.TOL:
-        setState('away', 'tol', Number(value));
         break;
       case m.ACTIONS.POSESSION_ARROW:
         setState('posessionArrow', value);
@@ -163,18 +150,19 @@ export function BaseView(props) {
   };
 
   /**
+   * Sets a team's points; while a period is shown, an increase first shows "+n" over the points (the markup's
+   * `#home` / `#away .points-container .animation`).
    *
-   * @param {number} previousValue
-   * @param {Function<number>} setValue
-   * @param {string} containerQuery
+   * @param {'home' | 'away'} team
    * @param {number} newValue
    */
-  function setFieldAnimate(previousValue, setValue, containerQuery, newValue, isDisplayed) {
-    var diff = newValue - Number(previousValue);
-    if (diff < 1 || !isDisplayed) {
+  function setPointsAnimated(team, newValue) {
+    const setValue = (v) => setState(team, 'points', v);
+    var diff = newValue - state[team].points;
+    if (diff < 1 || state.time.period === 0) {
       setValue(newValue);
     } else {
-      var div = document.querySelector(`${containerQuery} .animation`);
+      var div = document.querySelector(`#${team} .points-container .animation`);
       div.firstChild.innerHTML = addNumberDisplay(diff);
       div.classList.add('setWithAnimate_Container');
       div.firstChild.classList.add('setWithAnimate_Number');
@@ -220,58 +208,28 @@ export function BaseView(props) {
   }
 
   /**
+   * Sets a clock (state.time[field]) and, if `running`, counts it down locally every 100 ms until 0.
    *
-   * @param {number} timer
-   * @param {string} action
+   * @param {'gameClock' | 'timeoutClock'} field
+   * @param {number} timer tenths of a second
+   * @param {boolean} running
    */
-  function startStopSetTime(timer, action) {
-    switch (action) {
-      case m.ACTIONS.TIME.GAMECLOCK.SET:
-      case m.ACTIONS.TIME.GAMECLOCK.PAUSE:
-        gameClockIntervall = clearInterval(gameClockIntervall);
-        setState('time', 'gameClock', timer);
-        break;
-      case m.ACTIONS.TIME.GAMECLOCK.START:
-        setState('time', 'gameClock', timer);
-        gameClockIntervall = clearInterval(gameClockIntervall);
-        gameClockIntervall = setInterval(
-          () => displayTimer(state.time.gameClock, (value) => setState('time', 'gameClock', value), gameClockIntervall),
-          100,
-        );
-        break;
-      case m.ACTIONS.TIME.TIMEOUT.SET:
-      case m.ACTIONS.TIME.TIMEOUT.PAUSE:
-        timeoutClockIntervall = clearInterval(timeoutClockIntervall);
-        setState('time', 'timeoutClock', timer);
-        break;
-      case m.ACTIONS.TIME.TIMEOUT.START:
-        setState('time', 'timeoutClock', timer);
-        timeoutClockIntervall = clearInterval(timeoutClockIntervall);
-        timeoutClockIntervall = setInterval(
-          () =>
-            displayTimer(
-              state.time.timeoutClock,
-              (value) => setState('time', 'timeoutClock', value),
-              timeoutClockIntervall,
-            ),
-          100,
-        );
-        break;
-      default:
-        break;
-    }
-  }
-
-  function displayTimer(timer, setTime, clockIntervall) {
-    if (timer <= 0) {
-      setTime(0);
-      clockIntervall = clearInterval(clockIntervall);
+  function setClock(field, timer, running) {
+    clearInterval(clockIntervals[field]);
+    clockIntervals[field] = null;
+    setState('time', field, timer);
+    if (!running) {
       return;
     }
-
-    timer--;
-
-    setTime(timer);
+    clockIntervals[field] = setInterval(() => {
+      if (state.time[field] <= 0) {
+        setState('time', field, 0);
+        clearInterval(clockIntervals[field]);
+        clockIntervals[field] = null;
+        return;
+      }
+      setState('time', field, state.time[field] - 1);
+    }, 100);
   }
 
   return props.children({ state, setState, getPosessionArrowStyle, leftTeam, rightTeam });

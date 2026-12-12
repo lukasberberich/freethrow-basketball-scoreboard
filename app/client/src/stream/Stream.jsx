@@ -3,14 +3,33 @@ import { BaseView } from '../components/BaseView';
 import { TeamLogo } from '../components/TeamLogo';
 import * as m from '../main';
 import * as g from '../gametime';
-import { SponsorImage } from '../components/SponsorImage';
 import { fileSrc, uploadVersions } from '../uploadVersions';
+import { DISPLAY_CSS } from '../components/displayStyle';
 
-// TODO: Was macht man mit den Sponsoren?
+const STREAM_CSS = `
+.fouls-container {
+  column-gap: 0.5vw;
+}
+
+.fouls-container div {
+  border-radius: 0.5vw;
+}
+`;
+
+/** The 5 foul dots of a team: yellow up to its number of fouls, all red in the bonus (>= 5). */
+function FoulDots(props) {
+  return [1, 2, 3, 4, 5].map((n) => (
+    <div
+      class="rs-12 cs-2"
+      style={{ 'background-color': props.fouls >= 5 ? 'red' : props.fouls >= n ? 'yellow' : 'white' }}
+    ></div>
+  ));
+}
+
 export function Stream() {
   return (
     <BaseView>
-      {({ state, setState, getPosessionArrowStyle }) => (
+      {({ state, getPosessionArrowStyle }) => (
         <MetaProvider>
           <Title>Scoreboard - Stream</Title>
           <div
@@ -38,31 +57,7 @@ export function Stream() {
                   </div>
                 </div>
                 <div class="fouls-container rs-1 cs-12">
-                  <div
-                    class="rs-12 cs-2"
-                    style={{
-                      'background-color': state.away.fouls >= 5 ? 'red' : state.away.fouls >= 1 ? 'yellow' : 'white',
-                    }}
-                  ></div>
-                  <div
-                    class="rs-12 cs-2"
-                    style={{
-                      'background-color': state.away.fouls >= 5 ? 'red' : state.away.fouls >= 2 ? 'yellow' : 'white',
-                    }}
-                  ></div>
-                  <div
-                    class="rs-12 cs-2"
-                    style={{
-                      'background-color': state.away.fouls >= 5 ? 'red' : state.away.fouls >= 3 ? 'yellow' : 'white',
-                    }}
-                  ></div>
-                  <div
-                    class="rs-12 cs-2"
-                    style={{
-                      'background-color': state.away.fouls >= 5 ? 'red' : state.away.fouls >= 4 ? 'yellow' : 'white',
-                    }}
-                  ></div>
-                  <div class="rs-12 cs-2" style={{ 'background-color': state.away.fouls >= 5 ? 'red' : 'white' }}></div>
+                  <FoulDots fouls={state.away.fouls} />
                 </div>
               </div>
 
@@ -81,31 +76,7 @@ export function Stream() {
                 </div>
                 <div class="fouls-container rs-1 cs-12">
                   <div class="rs-12 cs-2"></div>
-                  <div
-                    class="rs-12 cs-2"
-                    style={{
-                      'background-color': state.home.fouls >= 5 ? 'red' : state.home.fouls >= 1 ? 'yellow' : 'white',
-                    }}
-                  ></div>
-                  <div
-                    class="rs-12 cs-2"
-                    style={{
-                      'background-color': state.home.fouls >= 5 ? 'red' : state.home.fouls >= 2 ? 'yellow' : 'white',
-                    }}
-                  ></div>
-                  <div
-                    class="rs-12 cs-2"
-                    style={{
-                      'background-color': state.home.fouls >= 5 ? 'red' : state.home.fouls >= 3 ? 'yellow' : 'white',
-                    }}
-                  ></div>
-                  <div
-                    class="rs-12 cs-2"
-                    style={{
-                      'background-color': state.home.fouls >= 5 ? 'red' : state.home.fouls >= 4 ? 'yellow' : 'white',
-                    }}
-                  ></div>
-                  <div class="rs-12 cs-2" style={{ 'background-color': state.home.fouls >= 5 ? 'red' : 'white' }}></div>
+                  <FoulDots fouls={state.home.fouls} />
                 </div>
               </div>
 
@@ -166,14 +137,6 @@ export function Stream() {
                   </div>
                 </Show>
               </div>
-
-              {/* <div id="sponsors" class="rs-8 cs-12">
-                <Show when={state.sponsors.sponsorsPlaying}>
-                  <For each={state.sponsors.list}>
-                    {(f, index) => <SponsorImage file={f} index={index()} numOfFiles={state.sponsors.list.length} />}
-                  </For>
-                </Show>
-              </div> */}
             </Show>
 
             <Show when={state.time.period === 0}>
@@ -199,143 +162,7 @@ export function Stream() {
             </Show>
           </div>
 
-          <style>{`#home,
-#time-container,
-#away,
-.TOL-container,
-.fouls-container,
-#timeout-clock-and-posession-container {
-  display: grid;
-  grid-template-columns: repeat(12, 1fr);
-  grid-template-rows: repeat(12, 1fr);
-}
-
-.fouls-container {
-  column-gap: 0.5vw;
-}
-
-.fouls-container div {
-  border-radius: 0.5vw;
-}
-
-.main {
-  overflow: hidden;
-}
-
-.order-1 {
-  order: -1;
-}
-
-.points-logo {
-  position: relative;
-  max-width: 80%;
-  max-height: 80%;
-  aspect-ratio: 1/1;
-}
-
-.points-logo img {
-  position: relative;
-  max-width: 100%;
-  max-height: 100%;
-  z-index: 2;
-}
-
-.points-logo img.image-shadow {
-  position: absolute;
-  top: 0;
-  left: 0;
-  filter: blur(9px) contrast(0%) brightness(10%);
-  transform: translate(3%, 3%);
-  z-index: 1;
-}
-
-.animation {
-  display: none;
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  left: 0;
-  right: 0;
-  color: white;
-}
-
-.with-animate {
-  position: relative;
-  overflow: visible;
-  display: grid;
-  grid-template-columns: 1fr 1fr 1fr;
-  grid-template-rows: 1fr;
-}
-
-@keyframes setWithAnimate_Number {
-  0% {
-    transform: scale(0);
-  }
-
-  40% {
-    transform: scale(2);
-  }
-
-  60% {
-    transform: scale(2);
-  }
-
-  100% {
-    transform: scale(0);
-  }
-}
-
-@keyframes setWithAnimate_Container {
-  0% {
-    backdrop-filter: blur(0px);
-  }
-
-  40% {
-    backdrop-filter: blur(50px);
-  }
-
-  60% {
-    backdrop-filter: blur(50px);
-  }
-
-  100% {
-    backdrop-filter: blur(0px);
-  }
-}
-
-.setWithAnimate_Number {
-  animation: setWithAnimate_Number 2000ms ease 0s 1 normal forwards;
-}
-
-.setWithAnimate_Container {
-  display: grid;
-  grid-template-columns: 1fr;
-  grid-template-rows: 1fr;
-  mask: radial-gradient(circle, black 50%, transparent 100%);
-  animation: setWithAnimate_Container 2000ms ease 0s 1 normal forwards;
-}
-
-#sponsors {
-  position: relative;
-}
-
-#sponsors div,
-#sponsor-of-the-day {
-  width: 100%;
-  height: 98%;
-  background-repeat: no-repeat;
-  background-position: center;
-  background-size: contain;
-  position: absolute;
-  top: 2%;
-  left: 0;
-  opacity: 0;
-}
-
-.hide {
-  display: none !important;
-}
-            `}</style>
+          <style>{DISPLAY_CSS + STREAM_CSS}</style>
         </MetaProvider>
       )}
     </BaseView>

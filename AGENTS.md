@@ -211,8 +211,8 @@ Every client opens a WebSocket to `ws://<host>:8080` and exchanges JSON messages
   (menu `SOUNDBOARD-EINSTELLUNGEN`: name and sound per button; below, the uploaded sounds with preview, delete and
   upload). No sound is bundled.
 - **Backgrounds**: none is bundled. `UPLOAD.BACKGROUND.DELETE` deletes `<uploadDir>/backgrounds/<safeFileName>`; not
-  broadcast. No background = `''` on the wire (never send `null`: `updateValueInDB` would store `'null'`);
-  `m.getMainStyle` then shows plain dark gray.
+  broadcast. No background = `''` on the wire (`null` is stored as SQL NULL and read back as `null`); `m.getMainStyle`
+  then shows plain dark gray.
 - **`config.json`** (in `dataDir`, git-ignored, created on first change; `loadConfig`/`saveConfig` in
   [app/server/main.js](app/server/main.js)) holds settings that outlive the daily DB. **All config changes use the
   `ACTIONS.CONFIG` category** (`CONFIG.*` / `READ.CONFIG.*`), never `SETTINGS.*` (that is game state in the DB). The
@@ -220,9 +220,9 @@ Every client opens a WebSocket to `ws://<host>:8080` and exchanges JSON messages
   `writeValue`/`readValue`: writes are saved and broadcast, reads answer with the `CONFIG.*` name. To add one: action in
   [app/shared/actions.js](app/shared/actions.js), `DEFAULT_CONFIG`, `CONFIG_ENTRIES`, and the controller's
   `init()`/`onmessage`/effect.
-  - `CONFIG.DEFAULT_BACKGROUND`: file name or `null` (`''` on the wire = none). `createNewGame()` seeds
-    `DISPLAY.BACKGROUND` from it; `reset()` in the controller uses it; deleting the default background clears it. Set in
-    the dialog with the `STANDARD` checkbox.
+  - `CONFIG.DEFAULT_BACKGROUND`: file name or `null` (`''` on the wire = none). `DB_ROWS` seeds `DISPLAY.BACKGROUND`
+    from it; `reset()` in the controller uses it; deleting the default background clears it. Set in the dialog with the
+    `STANDARD` checkbox.
   - `CONFIG.DISPLAY_MIRRORED`: boolean (`true` / `'true'` → true, anything else false), see View.
   - `CONFIG.DISPLAY_TEXT_COLOR` (text on `/view` and `/stream`, read by `BaseView`),
     `CONFIG.CONTROLLER_BACKGROUND_COLOR`, `CONFIG.CONTROLLER_TEXT_COLOR`: `'#rrggbb'` (`colorEntry`; invalid values fall
@@ -238,8 +238,10 @@ Every client opens a WebSocket to `ws://<host>:8080` and exchanges JSON messages
   `CONFIG.CONTROLLER_SWAPPED` (config.json, controller signal `controllerSwapped`). Both halves are one component,
   `TeamPanel(side, team)` in the Controller: `side` ('left' | 'right') fixes the mirrored arrangement, `team` (accessor
   into `TEAMS`, see `leftTeam` / `rightTeam`) the signals; the panel id follows the team (`#home` / `#away`).
-- `addMissingRows()` in [app/server/main.js](app/server/main.js) inserts rows added in later versions into a DB created
-  earlier the same day (`INSERT OR IGNORE`). Add new DB keys there as well as in `createNewGame()`.
+- `DB_ROWS` in [app/server/main.js](app/server/main.js) lists every DB key with its default (`initial`) and its read
+  conversion (`parse`); `openDB()` inserts all of them with `INSERT OR IGNORE`, so rows added in later versions also
+  land in a DB created earlier the same day. `writeValue()` / `readValue()` look the key up there. Actions that are only
+  relayed (timeout clock, sponsor play/stop) are in `RELAY_ONLY_ACTIONS`.
 - `UPLOAD.SPONSOR.PLAY/STOP` are only relayed. `TIME.TIMEOUT.*` is relayed but **not persisted**.
 
 **The action constants** (`ACTIONS`, `READ_ACTIONS`, `GAMETIME_DB_KEY`) live once in
@@ -248,8 +250,8 @@ Every client opens a WebSocket to `ws://<host>:8080` and exchanges JSON messages
 [actions.test.js](app/shared/actions.test.js) checks the naming rules (an action is named after its path, every `READ.*`
 answers with an existing write action). When you add or rename an action, change it there and also update:
 
-1. `createNewGame()` (default DB row), `writeValue()` and `readValue()` in [app/server/main.js](app/server/main.js).
-   `readValue()` picks the type conversion (String, Number or boolean).
+1. `DB_ROWS` (default value and read conversion) in [app/server/main.js](app/server/main.js), or `CONFIG_ENTRIES` /
+   `RELAY_ONLY_ACTIONS`.
 2. The `init()` and `onmessage` handlers in Controller and/or
    [app/client/src/components/BaseView.jsx](app/client/src/components/BaseView.jsx).
 
@@ -262,8 +264,9 @@ answers with an existing write action). When you add or rename an action, change
   everything except the gameclock, `key === action`. The gameclock is stored under `TIME.GAMECLOCK` (`GAMETIME_DB_KEY`),
   and `action` holds the last `TIME.GAMECLOCK.SET|START|PAUSE`. On read, a `START` value plus its `time` lets clients
   work out the remaining time.
-- Always use parameterized queries (`?` placeholders), as `insertIntoDB` and `updateValueInDB` do. `updateValueInDB`
-  stores `String(value)`, so booleans are saved as `'true'`/`'false'`; `readValue()` depends on that format.
+- Always use parameterized queries (`?` placeholders), as `openDB()` and `updateValueInDB` do (statements prepared once:
+  `selectRow`, `updateRow`). Values go through `toDBValue`: booleans are saved as `'true'`/`'false'` (the `parse` of
+  `TIME.IS_PAUSE` depends on that), `null`/`undefined` as SQL NULL.
 
 ### Controller: the source of truth for game logic
 

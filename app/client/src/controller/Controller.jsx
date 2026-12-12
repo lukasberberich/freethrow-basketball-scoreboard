@@ -31,13 +31,11 @@ import {
 } from '../uploads';
 
 export function Controller() {
-  // absichtlich auf localhost, da nur auf ausführendem Laptop Zugriff sein soll
-  const webSocketServerUrl = `ws://${window.location.hostname}:8080`;
-  var websocket = new ReconnectingWebSocket(webSocketServerUrl);
+  var websocket = new ReconnectingWebSocket(m.getWebSocketUrl());
   // waits for the server's answer to each upload (UPLOAD.RESULT)
   const uploadTracker = createUploadTracker();
 
-  let main, gameClockDisplay, timeoutClockDisplay, startStopTimer, uploadLogoInput, uploadSponsorInput;
+  let main, uploadSponsorInput;
 
   // home name/logo/color: persistent defaults (config.json); away name/logo/color: per game (daily DB)
   let [homeName, setHomeName] = createSignal(m.DEFAULT_HOME_NAME);
@@ -94,7 +92,7 @@ export function Controller() {
   let [defaultBackground, setDefaultBackground] = createSignal(null);
   // text color of /view and /stream (config.json)
   let [textColor, setTextColor] = createSignal(m.DEFAULT_DISPLAY_TEXT_COLOR);
-  // Controller-only colors (the uploaded background and text color are for /view and /stream); stored per browser.
+  // Controller-only colors (the uploaded background and text color are for /view and /stream), config.json.
   let [controllerBackgroundColor, setControllerBackgroundColor] = createSignal(m.DEFAULT_CONTROLLER_COLORS.background);
   let [controllerTextColor, setControllerTextColor] = createSignal(m.DEFAULT_CONTROLLER_COLORS.text);
   // team color accents (stripes): home in config.json, away per game (daily DB)
@@ -108,13 +106,18 @@ export function Controller() {
   // indexes of the soundboard buttons whose sound is playing
   let [playingSounds, setPlayingSounds] = createSignal([]);
 
-  var buzzerShort = new Audio('/audio/buzzer_short.mp3');
-  var buzzerMid = new Audio('/audio/buzzer_mid.mp3');
-  var buzzerLong = new Audio('/audio/buzzer_long.mp3');
+  const buzzers = {
+    short: new Audio('/audio/buzzer_short.mp3'),
+    mid: new Audio('/audio/buzzer_mid.mp3'),
+    long: new Audio('/audio/buzzer_long.mp3'),
+  };
   // soundboard: one Audio per button, recreated when its sound changes (see soundboardAudio)
   const soundboardAudios = [];
 
   createEffects();
+  // once, not in init(): that runs again on every reconnect
+  keypressListener();
+  preventFileDropNavigation();
   websocket.onopen = () => init();
 
   function init() {
@@ -157,9 +160,6 @@ export function Controller() {
 
     m.readValue(websocket, m.READ_ACTIONS.CONFIG.SOUNDBOARD);
     m.readValue(websocket, m.READ_ACTIONS.UPLOAD.AVAILABLE_SOUNDS);
-
-    keypressListener();
-    preventFileDropNavigation();
   }
 
   websocket.onmessage = (event) => {
@@ -217,10 +217,6 @@ export function Controller() {
       case m.ACTIONS.TIME.IS_PAUSE:
         setIsCurrentlyPause(value);
         break;
-      case m.ACTIONS.TIME.TIMEOUT.SET:
-      case m.ACTIONS.TIME.TIMEOUT.PAUSE:
-      case m.ACTIONS.TIME.TIMEOUT.START:
-        break;
       case m.ACTIONS.TIME.PERIOD:
         setPeriod(Number(value));
         break;
@@ -238,7 +234,7 @@ export function Controller() {
         break;
       case m.ACTIONS.AWAY.COLOR:
         // null = not set yet today
-        setAwayColor(/^#[0-9a-f]{6}$/i.test(value ?? '') ? value : m.DEFAULT_AWAY_COLOR);
+        setAwayColor(m.isHexColor(value) ? value : m.DEFAULT_AWAY_COLOR);
         break;
       case m.READ_ACTIONS.UPLOAD.AVAILABLE_LOGOS:
         setAvailableLogos(value);
@@ -297,71 +293,53 @@ export function Controller() {
       main.classList.toggle('clock-stopped', !running);
     });
 
-    createEffect(
-      on(
-        gameClockTime,
-        (v) => {
-          if (v.action) {
-            sendTime(v.timer, v.action);
-          }
-        },
-        { defer: true },
-      ),
-    );
+    // clocks: only changes made here carry an action; received ones (action: null) are not sent back
+    for (const clockTime of [gameClockTime, timeoutClockTime]) {
+      createEffect(
+        on(
+          clockTime,
+          (v) => {
+            if (v.action) {
+              sendValue(v.action, v.timer);
+            }
+          },
+          { defer: true },
+        ),
+      );
+    }
 
-    createEffect(
-      on(
-        timeoutClockTime,
-        (v) => {
-          if (v.action) {
-            sendTime(v.timer, v.action);
-          }
-        },
-        { defer: true },
-      ),
-    );
-
-    createEffect(on(period, (v) => sendValue(m.ACTIONS.TIME.PERIOD, v), { defer: true }));
-    createEffect(on(gameSettings, (v) => sendValue(m.ACTIONS.SETTINGS.GAMETIME, JSON.stringify(v)), { defer: true }));
-    createEffect(on(isCurrentlyPause, (v) => sendValue(m.ACTIONS.TIME.IS_PAUSE, v), { defer: true }));
-
-    createEffect(on(homeName, (v) => sendValue(m.ACTIONS.CONFIG.HOME_NAME, v), { defer: true }));
-    createEffect(on(awayName, (v) => sendValue(m.ACTIONS.AWAY.NAME, v), { defer: true }));
-
-    createEffect(on(homePoints, (v) => sendValue(m.ACTIONS.HOME.POINTS, v), { defer: true }));
-    createEffect(on(awayPoints, (v) => sendValue(m.ACTIONS.AWAY.POINTS, v), { defer: true }));
-
-    createEffect(on(homeFouls, (v) => sendValue(m.ACTIONS.HOME.FOULS, v), { defer: true }));
-    createEffect(on(awayFouls, (v) => sendValue(m.ACTIONS.AWAY.FOULS, v), { defer: true }));
-
-    // no logo = '' on the wire (null would be stored as 'null' in the DB)
-    createEffect(on(homeLogo, (v) => sendValue(m.ACTIONS.CONFIG.HOME_LOGO, v || ''), { defer: true }));
-    createEffect(on(awayLogo, (v) => sendValue(m.ACTIONS.AWAY.LOGO, v || ''), { defer: true }));
-    createEffect(on(background, (v) => sendValue(m.ACTIONS.DISPLAY.BACKGROUND, v), { defer: true }));
-    createEffect(on(textColor, (v) => sendValue(m.ACTIONS.CONFIG.DISPLAY_TEXT_COLOR, v), { defer: true }));
-    createEffect(on(displayMirrored, (v) => sendValue(m.ACTIONS.CONFIG.DISPLAY_MIRRORED, v), { defer: true }));
-    createEffect(on(controllerSwapped, (v) => sendValue(m.ACTIONS.CONFIG.CONTROLLER_SWAPPED, v), { defer: true }));
-    createEffect(
-      on(defaultBackground, (v) => sendValue(m.ACTIONS.CONFIG.DEFAULT_BACKGROUND, v ?? ''), { defer: true }),
-    );
-    createEffect(
-      on(controllerBackgroundColor, (v) => sendValue(m.ACTIONS.CONFIG.CONTROLLER_BACKGROUND_COLOR, v), { defer: true }),
-    );
-    createEffect(on(controllerTextColor, (v) => sendValue(m.ACTIONS.CONFIG.CONTROLLER_TEXT_COLOR, v), { defer: true }));
-    createEffect(on(homeColor, (v) => sendValue(m.ACTIONS.CONFIG.HOME_COLOR, v), { defer: true }));
-    createEffect(on(awayColor, (v) => sendValue(m.ACTIONS.AWAY.COLOR, v), { defer: true }));
-    createEffect(
-      on(sponsorOfTheDay, (v) => sendValue(m.ACTIONS.DISPLAY.SPONSOR_OF_THE_DAY, v), {
-        defer: true,
-      }),
-    );
-
-    createEffect(on(homeTOL, (v) => sendValue(m.ACTIONS.HOME.TOL, v), { defer: true }));
-    createEffect(on(awayTOL, (v) => sendValue(m.ACTIONS.AWAY.TOL, v), { defer: true }));
-
-    createEffect(on(posessionArrow, (v) => sendValue(m.ACTIONS.POSESSION_ARROW, v), { defer: true }));
-
-    createEffect(on(soundboard, (v) => sendValue(m.ACTIONS.CONFIG.SOUNDBOARD, v), { defer: true }));
+    // every other state signal: sent on change, optionally converted for the wire
+    const synced = [
+      [period, m.ACTIONS.TIME.PERIOD],
+      [gameSettings, m.ACTIONS.SETTINGS.GAMETIME, JSON.stringify],
+      [isCurrentlyPause, m.ACTIONS.TIME.IS_PAUSE],
+      [homeName, m.ACTIONS.CONFIG.HOME_NAME],
+      [awayName, m.ACTIONS.AWAY.NAME],
+      [homePoints, m.ACTIONS.HOME.POINTS],
+      [awayPoints, m.ACTIONS.AWAY.POINTS],
+      [homeFouls, m.ACTIONS.HOME.FOULS],
+      [awayFouls, m.ACTIONS.AWAY.FOULS],
+      [homeTOL, m.ACTIONS.HOME.TOL],
+      [awayTOL, m.ACTIONS.AWAY.TOL],
+      // no logo / no default background = '' on the wire
+      [homeLogo, m.ACTIONS.CONFIG.HOME_LOGO, (v) => v || ''],
+      [awayLogo, m.ACTIONS.AWAY.LOGO, (v) => v || ''],
+      [background, m.ACTIONS.DISPLAY.BACKGROUND],
+      [defaultBackground, m.ACTIONS.CONFIG.DEFAULT_BACKGROUND, (v) => v ?? ''],
+      [textColor, m.ACTIONS.CONFIG.DISPLAY_TEXT_COLOR],
+      [displayMirrored, m.ACTIONS.CONFIG.DISPLAY_MIRRORED],
+      [controllerSwapped, m.ACTIONS.CONFIG.CONTROLLER_SWAPPED],
+      [controllerBackgroundColor, m.ACTIONS.CONFIG.CONTROLLER_BACKGROUND_COLOR],
+      [controllerTextColor, m.ACTIONS.CONFIG.CONTROLLER_TEXT_COLOR],
+      [homeColor, m.ACTIONS.CONFIG.HOME_COLOR],
+      [awayColor, m.ACTIONS.AWAY.COLOR],
+      [sponsorOfTheDay, m.ACTIONS.DISPLAY.SPONSOR_OF_THE_DAY],
+      [posessionArrow, m.ACTIONS.POSESSION_ARROW],
+      [soundboard, m.ACTIONS.CONFIG.SOUNDBOARD],
+    ];
+    for (const [signal, action, toWire = (v) => v] of synced) {
+      createEffect(on(signal, (v) => sendValue(action, toWire(v)), { defer: true }));
+    }
   }
 
   /**
@@ -512,12 +490,12 @@ export function Controller() {
   function deleteBackground(filename) {
     m.sendValue(websocket, { action: m.ACTIONS.UPLOAD.BACKGROUND_DELETE, value: filename, filename });
     setAvailableBackgrounds(availableBackgrounds().filter((b) => b !== filename));
-    if (defaultBackground() === filename) {
-      setDefaultBackground(null);
-    }
-    if (background() === filename) {
-      setBackground(defaultBackground() ?? '');
-    }
+    const next = m.backgroundAfterDelete(
+      { background: background(), defaultBackground: defaultBackground() },
+      filename,
+    );
+    setDefaultBackground(next.defaultBackground);
+    setBackground(next.background);
   }
 
   /**
@@ -678,9 +656,6 @@ export function Controller() {
       );
     }
 
-    if (timeoutClockIntervall !== null) {
-      clearInterval(timeoutClockIntervall);
-    }
     setTimeoutClockTime({ timer: m.seconds(60), action: m.ACTIONS.TIME.TIMEOUT.START });
     timeoutClockIntervall = setInterval(timeoutClockTick, 100);
   }
@@ -780,19 +755,7 @@ export function Controller() {
 
   /** @param {'short' | 'mid' | 'long' | null} buzzer */
   function playBuzzer(buzzer) {
-    switch (buzzer) {
-      case 'short':
-        buzzerShort.play();
-        break;
-      case 'mid':
-        buzzerMid.play();
-        break;
-      case 'long':
-        buzzerLong.play();
-        break;
-      default:
-        break;
-    }
+    buzzers[buzzer]?.play();
   }
 
   /**
@@ -847,16 +810,6 @@ export function Controller() {
     setTimeoutClockTime({ timer: result.timer, action: null });
   }
 
-  function sendTime(timer, action) {
-    m.sendValue(websocket, { action, value: timer });
-
-    return timer;
-  }
-
-  /**
-   *
-   * @param {string} direction empty, left or right
-   */
   /** @param {'left' | 'right'} direction a direction on the court (from the controller's view), not a team */
   function setPosessionArrowWithDialog(direction) {
     if (direction === posessionArrow()) {
@@ -1118,7 +1071,7 @@ export function Controller() {
         case ' ':
           event.preventDefault();
           event.stopPropagation();
-          startStopGameClock(startStopTimer);
+          startStopGameClock();
           break;
 
         default:
@@ -1148,7 +1101,6 @@ export function Controller() {
           <div id="game-clock" class="rs-4 cs-12">
             <div class="center r-1 cs-12">
               <span
-                ref={gameClockDisplay}
                 class="display center digital-clock-font game-clock-time pointer font-bold"
                 onClick={() => openGameClockDialog()}
               >
@@ -1163,8 +1115,7 @@ export function Controller() {
             <NonFocusableButton
               id="startStopTimer"
               class="time-button fs-3 r-2 cs-12"
-              onClick={() => startStopGameClock(startStopTimer)}
-              ref={startStopTimer}
+              onClick={() => startStopGameClock()}
               label={gameClockRunning() ? '\u23F8' : '\u23F5'}
             />
             <GameClockDialog />
@@ -1180,7 +1131,7 @@ export function Controller() {
           </div>
           <div id="timeout-clock" class="rs-3 cs-12">
             <span class="center r-1 c-1 tile-label">TIMEOUT CLOCK</span>
-            <span ref={timeoutClockDisplay} class="display center fs-3 digital-clock-font r-2 c-1">
+            <span class="display center fs-3 digital-clock-font r-2 c-1">
               {m.getTimeToDisplay(timeoutClockTime().timer, {
                 displayMinutes: false,
                 displayTenthSeconds: false,
@@ -1193,17 +1144,17 @@ export function Controller() {
             <span class="center r-1 cs-3 tile-label">BUZZER</span>
             <NonFocusableButton
               class="r-2 cs-1 fs-1"
-              onClick={() => buzzerShort.play()}
+              onClick={() => playBuzzer('short')}
               label="KURZ"
             ></NonFocusableButton>
             <NonFocusableButton
               class="r-2 cs-1 fs-1"
-              onClick={() => buzzerMid.play()}
+              onClick={() => playBuzzer('mid')}
               label="MITTEL"
             ></NonFocusableButton>
             <NonFocusableButton
               class="r-2 cs-1 fs-1"
-              onClick={() => buzzerLong.play()}
+              onClick={() => playBuzzer('long')}
               label="LANG"
             ></NonFocusableButton>
           </div>

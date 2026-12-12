@@ -8,6 +8,7 @@ import {
   fileVersion,
   isNotModified,
   isUploadAction,
+  listUploads,
   readUploadVersions,
   uploadCacheHeaders,
   uploadResult,
@@ -129,6 +130,25 @@ describe('readUploadVersions', () => {
       const mtime = new Date('2026-12-05T10:00:00.250Z');
       fs.utimesSync(path.join(dir, 'logos', 'a.png'), mtime, mtime);
       expect(readUploadVersions(dir, ['logos', 'sponsors'])).toEqual({ 'logos/a.png': mtime.getTime() });
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
+
+describe('listUploads', () => {
+  it('lists the files of a folder without hidden files, and only sound files in sounds/', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'uploads-'));
+    try {
+      fs.mkdirSync(path.join(dir, 'logos'));
+      fs.writeFileSync(path.join(dir, 'logos', 'a.png'), 'a');
+      fs.writeFileSync(path.join(dir, 'logos', '.DS_Store'), 'x');
+      fs.mkdirSync(path.join(dir, 'sounds'));
+      fs.writeFileSync(path.join(dir, 'sounds', 'horn.mp3'), 'a');
+      fs.writeFileSync(path.join(dir, 'sounds', 'notes.txt'), 'a');
+      expect(listUploads(dir, 'logos')).toEqual(['a.png']);
+      expect(listUploads(dir, 'sounds')).toEqual(['horn.mp3']);
+      expect(listUploads(dir, 'sponsors')).toEqual([]);
     } finally {
       fs.rmSync(dir, { recursive: true, force: true });
     }

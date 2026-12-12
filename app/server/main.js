@@ -12,16 +12,20 @@ import { resolvePaths } from './paths.js';
 import { getOpenCommand, getStartOptions, START_PAGES } from './startup.js';
 import { isAllowedOrigin } from './security.js';
 import { safeFileName } from '../shared/filenames.js';
+import { isHexColor } from '../shared/colors.js';
 import {
   decodeUpload,
   fileVersion,
   isNotModified,
   isUploadAction,
+  listUploads,
   readUploadVersions,
+  UPLOAD_DELETE_FOLDERS,
+  UPLOAD_LIST_FOLDERS,
   uploadCacheHeaders,
   uploadResult,
 } from './uploads.js';
-import { emptySoundboard, isSoundFile, normalizeSoundboard, soundboardAfterDelete } from '../shared/soundboard.js';
+import { emptySoundboard, normalizeSoundboard, soundboardAfterDelete } from '../shared/soundboard.js';
 
 // --dev, --host, --open (startup.js). Packaged = Node SEA, see scripts/package.js: always --host --open.
 const isPackaged = isSea();
@@ -95,7 +99,7 @@ function colorEntry(key) {
   return {
     key,
     normalize: (v) => {
-      if (typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v)) {
+      if (isHexColor(v)) {
         return v.toLowerCase();
       }
       return DEFAULT_CONFIG[key];
@@ -129,61 +133,68 @@ function saveConfig(changes) {
   }
 }
 
-const dbPath = path.join(dbDir, new Date().toISOString().substring(0, 10) + '.db');
-const db = createNewGame();
+/**
+ * The rows of the daily DB: key -> value of a new game, and how READ.* converts the stored text. For everything except
+ * the gameclock, key === action. To add a row: the action (shared/actions.js) and an entry here; rows missing in a DB
+ * created earlier the same day are added on start (INSERT OR IGNORE).
+ */
+const DB_ROWS = {
+  [ACTIONS.AWAY.NAME]: { initial: 'GAST', parse: String },
+  [ACTIONS.AWAY.LOGO]: { initial: null, parse: String },
+  // null = default away color (client: m.DEFAULT_AWAY_COLOR)
+  [ACTIONS.AWAY.COLOR]: { initial: null, parse: String },
+  [ACTIONS.HOME.POINTS]: { initial: 0, parse: Number },
+  [ACTIONS.AWAY.POINTS]: { initial: 0, parse: Number },
+  [ACTIONS.HOME.FOULS]: { initial: 0, parse: Number },
+  [ACTIONS.AWAY.FOULS]: { initial: 0, parse: Number },
+  [ACTIONS.HOME.TOL]: { initial: 2, parse: Number },
+  [ACTIONS.AWAY.TOL]: { initial: 2, parse: Number },
+  [ACTIONS.TIME.PERIOD]: { initial: 0, parse: Number },
+  // its row's action holds the last TIME.GAMECLOCK.SET|START|PAUSE
+  [GAMETIME_DB_KEY]: { initial: 15 * 600, parse: Number, action: ACTIONS.TIME.GAMECLOCK.SET },
+  [ACTIONS.POSESSION_ARROW]: { initial: null, parse: String },
+  // the day starts with the configured default background (config.json), if any
+  [ACTIONS.DISPLAY.BACKGROUND]: { initial: () => config.defaultBackground, parse: String },
+  [ACTIONS.DISPLAY.SPONSOR_OF_THE_DAY]: { initial: null, parse: String },
+  [ACTIONS.TIME.IS_PAUSE]: { initial: true, parse: (v) => v === '1' || v === 'true' },
+  // null = default settings (the defaults live in client/src/gametime.js)
+  [ACTIONS.SETTINGS.GAMETIME]: { initial: null, parse: String },
+};
 
-function createNewGame() {
+/** Actions that are only relayed to the other clients, never stored. */
+const RELAY_ONLY_ACTIONS = new Set([
+  ACTIONS.TIME.TIMEOUT.SET,
+  ACTIONS.TIME.TIMEOUT.START,
+  ACTIONS.TIME.TIMEOUT.PAUSE,
+  ACTIONS.UPLOAD.SPONSOR.PLAY,
+  ACTIONS.UPLOAD.SPONSOR.STOP,
+]);
+
+const dbPath = path.join(dbDir, new Date().toISOString().substring(0, 10) + '.db');
+const db = openDB();
+const selectRow = db.prepare(`SELECT * FROM data WHERE key=?`);
+const updateRow = db.prepare(`UPDATE data SET value=?, action=?, time=? WHERE key=?`);
+
+/** Opens the day's DB: a new one gets every row with its default, an earlier one the rows it misses. */
+function openDB() {
   fs.mkdirSync(path.dirname(dbPath), { recursive: true });
   const isNewDB = !fs.existsSync(dbPath);
   const database = new DatabaseSync(dbPath);
-  if (!isNewDB) {
-    if (isDevMode) {
-      console.log('DATENBANK WURDE GELADEN');
-    }
-    addMissingRows(database);
-    return database;
-  }
-
-  database.exec(`CREATE TABLE data (key TEXT PRIMARY KEY, value TEXT, action TEXT, time TEXT)`);
   if (isDevMode) {
-    console.log('TABLE CREATED');
+    console.log(isNewDB ? 'NEUE DATENBANK' : 'DATENBANK WURDE GELADEN');
   }
-
-  var time = new Date().toISOString();
-  database.exec('BEGIN');
-  insertIntoDB(database, ACTIONS.AWAY.NAME, 'GAST', ACTIONS.AWAY.NAME, time);
-  insertIntoDB(database, ACTIONS.AWAY.LOGO, undefined, ACTIONS.AWAY.LOGO, time);
-  // null = default away color (client: m.DEFAULT_AWAY_COLOR)
-  insertIntoDB(database, ACTIONS.AWAY.COLOR, undefined, ACTIONS.AWAY.COLOR, time);
-  insertIntoDB(database, ACTIONS.HOME.POINTS, 0, ACTIONS.HOME.POINTS, time);
-  insertIntoDB(database, ACTIONS.AWAY.POINTS, 0, ACTIONS.AWAY.POINTS, time);
-  insertIntoDB(database, ACTIONS.HOME.FOULS, 0, ACTIONS.HOME.FOULS, time);
-  insertIntoDB(database, ACTIONS.AWAY.FOULS, 0, ACTIONS.AWAY.FOULS, time);
-  insertIntoDB(database, ACTIONS.HOME.TOL, 2, ACTIONS.HOME.TOL, time);
-  insertIntoDB(database, ACTIONS.AWAY.TOL, 2, ACTIONS.AWAY.TOL, time);
-  insertIntoDB(database, ACTIONS.TIME.PERIOD, 0, ACTIONS.TIME.PERIOD, time);
-  insertIntoDB(database, GAMETIME_DB_KEY, 15 * 600, ACTIONS.TIME.GAMECLOCK.SET, time);
-  insertIntoDB(database, ACTIONS.POSESSION_ARROW, undefined, ACTIONS.POSESSION_ARROW, time);
-  // the day starts with the configured default background (config.json), if any
-  insertIntoDB(database, ACTIONS.DISPLAY.BACKGROUND, config.defaultBackground, ACTIONS.DISPLAY.BACKGROUND, time);
-  insertIntoDB(database, ACTIONS.DISPLAY.SPONSOR_OF_THE_DAY, undefined, ACTIONS.DISPLAY.SPONSOR_OF_THE_DAY, time);
-  insertIntoDB(database, ACTIONS.TIME.IS_PAUSE, true, ACTIONS.TIME.IS_PAUSE, time);
-  // null = default settings (the defaults live in client/src/gametime.js)
-  insertIntoDB(database, ACTIONS.SETTINGS.GAMETIME, null, ACTIONS.SETTINGS.GAMETIME, time);
-  database.exec('COMMIT');
-
-  return database;
-}
-
-/**
- * Rows added in later versions: inserted with their default into a DB created before (same day), so reads and the
- * UPDATE in updateValueInDB find them. INSERT OR IGNORE leaves existing rows alone.
- */
-function addMissingRows(database) {
+  database.exec(`CREATE TABLE IF NOT EXISTS data (key TEXT PRIMARY KEY, value TEXT, action TEXT, time TEXT)`);
+  const insertRow = database.prepare(`INSERT OR IGNORE INTO data (key, value, action, time) VALUES(?, ?, ?, ?)`);
   const time = new Date().toISOString();
-  database
-    .prepare(`INSERT OR IGNORE INTO data (key, value, action, time) VALUES(?, ?, ?, ?)`)
-    .run(ACTIONS.AWAY.COLOR, null, ACTIONS.AWAY.COLOR, time);
+  database.exec('BEGIN');
+  for (const [key, { initial, action = key }] of Object.entries(DB_ROWS)) {
+    const value = toDBValue(typeof initial === 'function' ? initial() : initial);
+    if (insertRow.run(key, value, action, time).changes > 0 && isDevMode) {
+      console.log(`Inserted a row for: key: ${key}, value: ${value}, action: ${action}, time: ${time}`);
+    }
+  }
+  database.exec('COMMIT');
+  return database;
 }
 
 /** node:sqlite only binds strings, numbers, null and buffers: undefined -> NULL, booleans -> 'true'/'false'. */
@@ -197,28 +208,12 @@ function toDBValue(value) {
   return value;
 }
 
-function insertIntoDB(database, key, value, action, time) {
-  try {
-    database
-      .prepare(`INSERT INTO data (key, value, action, time) VALUES(?, ?, ?, ?)`)
-      .run(key, toDBValue(value), action, time);
-    if (isDevMode) {
-      console.log(`Inserted a row for: key: ${key}, value: ${value}, action: ${action}, time: ${time}`);
-    }
-  } catch (error) {
-    console.error(error.message);
-  }
-}
-
 const hostname = broadcastInNetwork ? '0.0.0.0' : '127.0.0.1';
 const port = 3000;
 
-// Backgrounds are only uploaded ones (none is bundled); the default is chosen in the controller (config.json).
-const backgroundDir = path.join(uploadDir, 'backgrounds');
 // Upload folders: served and listed only from uploadDir, nothing of them is bundled in staticDir (without a logo the
 // clients show a basketball SVG). Every other path is served only from staticDir.
 const UPLOAD_FOLDERS = ['logos', 'sponsors', 'backgrounds', 'sounds'];
-const soundDir = path.join(uploadDir, 'sounds');
 
 const server = http.createServer((req, res) => {
   var q = new URL(req.url, 'http://localhost');
@@ -323,53 +318,8 @@ function handleMessage(ws, message) {
     return;
   }
 
-  if (object.action === ACTIONS.UPLOAD.SOUND_DELETE) {
-    // no path traversal out of the sounds folder (shared/filenames.js)
-    const filename = safeFileName(object.filename);
-    if (filename) {
-      removeFromFS(path.join(soundDir, filename));
-      broadcastVersion('sounds', filename, null, object.time);
-      // buttons with this sound get none; the sending controller does the same locally
-      const soundboard = soundboardAfterDelete(config.soundboard, filename);
-      if (JSON.stringify(soundboard) !== JSON.stringify(normalizeSoundboard(config.soundboard))) {
-        saveConfig({ soundboard });
-        sendToWebsockets(ws, { action: ACTIONS.CONFIG.SOUNDBOARD, value: soundboard, time: object.time });
-      }
-    }
-    return;
-  }
-
-  if (object.action === ACTIONS.UPLOAD.BACKGROUND_DELETE) {
-    // no path traversal out of the backgrounds folder (shared/filenames.js)
-    const filename = safeFileName(object.filename);
-    if (filename) {
-      removeFromFS(path.join(backgroundDir, filename));
-      broadcastVersion('backgrounds', filename, null, object.time);
-      if (filename === config.defaultBackground) {
-        saveConfig({ defaultBackground: null });
-        sendToWebsockets(ws, { action: ACTIONS.CONFIG.DEFAULT_BACKGROUND, value: null, time: object.time });
-      }
-    }
-    return;
-  }
-
-  if (object.action === ACTIONS.UPLOAD.LOGO_DELETE) {
-    // no path traversal out of the logos folder (shared/filenames.js)
-    const filename = safeFileName(object.filename);
-    if (filename) {
-      removeFromFS(path.join(uploadDir, 'logos', filename));
-      broadcastVersion('logos', filename, null, object.time);
-      // a team using the logo gets none (basketball SVG); the sending controller does the same locally
-      if (filename === config.homeLogo) {
-        saveConfig({ homeLogo: null });
-        sendToWebsockets(ws, { action: ACTIONS.CONFIG.HOME_LOGO, value: '', time: object.time });
-      }
-      const awayLogo = db.prepare(`SELECT value FROM data WHERE key=?`).get(ACTIONS.AWAY.LOGO)?.value;
-      if (filename === awayLogo) {
-        updateValueInDB(ACTIONS.AWAY.LOGO, '', ACTIONS.AWAY.LOGO, object.time);
-        sendToWebsockets(ws, { action: ACTIONS.AWAY.LOGO, value: '', time: object.time });
-      }
-    }
+  if (UPLOAD_DELETE_FOLDERS[object.action]) {
+    deleteUpload(ws, object);
     return;
   }
 
@@ -393,88 +343,36 @@ function handleMessage(ws, message) {
       throw new Error(`${object.action} not known for read.`);
     }
     // normalized: config.json may have been edited by hand
-    const reply = { action, value: entry.normalize(config[entry.key]), time: object.time };
-    if (isDevMode) {
-      console.log('OUT: ', reply);
-    }
-    ws.send(JSON.stringify(reply));
-    return;
-  }
-
-  if (object.action === ACTIONS.UPLOAD.SPONSOR.DELETE) {
-    // no path traversal out of the sponsors folder (shared/filenames.js)
-    const filename = safeFileName(object.filename);
-    if (filename) {
-      removeFromFS(path.join(uploadDir, 'sponsors', filename));
-      broadcastVersion('sponsors', filename, null, object.time);
-      sendToWebsockets(ws, { ...object, value: filename, filename });
-    }
+    reply(ws, { action, value: entry.normalize(config[entry.key]), time: object.time });
     return;
   }
 
   if (object.action === READ_ACTIONS.UPLOAD.VERSIONS) {
-    const reply = {
+    reply(ws, {
       action: ACTIONS.UPLOAD.VERSIONS,
       value: readUploadVersions(uploadDir, UPLOAD_FOLDERS),
-      time: object.time,
-    };
-    if (isDevMode) {
-      console.log('OUT: ', reply);
-    }
-    ws.send(JSON.stringify(reply));
-    return;
-  }
-
-  if (
-    object.action === READ_ACTIONS.UPLOAD.AVAILABLE_LOGOS ||
-    object.action === READ_ACTIONS.UPLOAD.AVAILABLE_SPONSORS ||
-    object.action === READ_ACTIONS.UPLOAD.AVAILABLE_BACKGROUNDS ||
-    object.action === READ_ACTIONS.UPLOAD.AVAILABLE_SOUNDS
-  ) {
-    let files = readFilesFromFS(getFolder(object.action));
-    if (object.action === READ_ACTIONS.UPLOAD.AVAILABLE_SOUNDS) {
-      files = files.filter(isSoundFile);
-    }
-    if (isDevMode) {
-      console.log('OUT: ', { action: object.action, value: files, time: object.time });
-    }
-    ws.send(
-      JSON.stringify({
-        action: object.action,
-        value: files,
-        time: object.time,
-      }),
-    );
-    return;
-  }
-
-  if (object.action === ACTIONS.UPLOAD.SPONSOR.PLAY || object.action === ACTIONS.UPLOAD.SPONSOR.STOP) {
-    sendToWebsockets(ws, {
-      action: object.action,
       time: object.time,
     });
     return;
   }
 
+  if (UPLOAD_LIST_FOLDERS[object.action]) {
+    reply(ws, {
+      action: object.action,
+      value: listUploads(uploadDir, UPLOAD_LIST_FOLDERS[object.action]),
+      time: object.time,
+    });
+    return;
+  }
+
+  if (RELAY_ONLY_ACTIONS.has(object.action)) {
+    sendToWebsockets(ws, object);
+    return;
+  }
+
   if (object.action.startsWith('READ.')) {
-    // Antwort nur an anfragenden Websocket
-    readValue(object.action)
-      .then((rows) => {
-        var value = rows?.value;
-        var time = rows?.time;
-        var action = rows?.action;
-        if (isDevMode) {
-          console.log('OUT: ', { action, value, time });
-        }
-        ws.send(
-          JSON.stringify({
-            action,
-            value,
-            time,
-          }),
-        );
-      })
-      .catch((error) => console.error('Fehler beim Lesen von ' + object.action + ':', error.message));
+    // answer only the requesting socket
+    reply(ws, readValue(object.action));
     return;
   }
 
@@ -483,96 +381,78 @@ function handleMessage(ws, message) {
 }
 
 /**
- *
- * @param {string} key
- * @returns {any}
+ * Deletes an uploaded file (UPLOAD_DELETE_FOLDERS), tells all clients and clears what used it. The sending controller
+ * clears the same locally.
  */
-async function readValue(action) {
-  var key = action.slice(5);
-  if (action.includes('GAMECLOCK')) {
-    key = GAMETIME_DB_KEY;
+function deleteUpload(ws, object) {
+  const folder = UPLOAD_DELETE_FOLDERS[object.action];
+  // no path traversal out of the upload folder (shared/filenames.js)
+  const filename = safeFileName(object.filename);
+  if (!filename) {
+    return;
   }
+  const { time } = object;
+  removeFromFS(path.join(uploadDir, folder, filename));
+  broadcastVersion(folder, filename, null, time);
 
-  switch (action) {
-    case READ_ACTIONS.AWAY.NAME:
-      return readValueFromDB(ACTIONS.AWAY.NAME, (v) => new String(v));
-    case READ_ACTIONS.AWAY.LOGO:
-      return readValueFromDB(ACTIONS.AWAY.LOGO, (v) => new String(v));
-    case READ_ACTIONS.AWAY.COLOR:
-      return readValueFromDB(ACTIONS.AWAY.COLOR, (v) => new String(v));
-    case READ_ACTIONS.HOME.POINTS:
-    case READ_ACTIONS.HOME.FOULS:
-    case READ_ACTIONS.HOME.TOL:
-    case READ_ACTIONS.AWAY.POINTS:
-    case READ_ACTIONS.AWAY.FOULS:
-    case READ_ACTIONS.AWAY.TOL:
-    case READ_ACTIONS.TIME.PERIOD:
-    case READ_ACTIONS.TIME.GAMECLOCK:
-      return readValueFromDB(key, (v) => new Number(v));
-    case READ_ACTIONS.POSESSION_ARROW:
-    case READ_ACTIONS.DISPLAY.BACKGROUND:
-    case READ_ACTIONS.DISPLAY.SPONSOR_OF_THE_DAY:
-    case READ_ACTIONS.SETTINGS.GAMETIME:
-      return readValueFromDB(key, (v) => new String(v));
-    case READ_ACTIONS.TIME.IS_PAUSE:
-      return readValueFromDB(key, (v) => v === '1' || v === 'true');
-    default:
-      throw new Error(`${action} not known for read.`);
+  switch (object.action) {
+    case ACTIONS.UPLOAD.SOUND_DELETE: {
+      // buttons with this sound keep their name and get no sound
+      const soundboard = soundboardAfterDelete(config.soundboard, filename);
+      if (JSON.stringify(soundboard) !== JSON.stringify(normalizeSoundboard(config.soundboard))) {
+        saveConfig({ soundboard });
+        sendToWebsockets(ws, { action: ACTIONS.CONFIG.SOUNDBOARD, value: soundboard, time });
+      }
+      break;
+    }
+    case ACTIONS.UPLOAD.BACKGROUND_DELETE:
+      if (filename === config.defaultBackground) {
+        saveConfig({ defaultBackground: null });
+        sendToWebsockets(ws, { action: ACTIONS.CONFIG.DEFAULT_BACKGROUND, value: null, time });
+      }
+      break;
+    case ACTIONS.UPLOAD.LOGO_DELETE:
+      // a team using the logo gets none (basketball SVG)
+      if (filename === config.homeLogo) {
+        saveConfig({ homeLogo: null });
+        sendToWebsockets(ws, { action: ACTIONS.CONFIG.HOME_LOGO, value: '', time });
+      }
+      if (filename === selectRow.get(ACTIONS.AWAY.LOGO)?.value) {
+        updateValueInDB(ACTIONS.AWAY.LOGO, '', ACTIONS.AWAY.LOGO, time);
+        sendToWebsockets(ws, { action: ACTIONS.AWAY.LOGO, value: '', time });
+      }
+      break;
+    case ACTIONS.UPLOAD.SPONSOR.DELETE:
+      sendToWebsockets(ws, { ...object, value: filename, filename });
+      break;
   }
 }
 
-async function readValueFromDB(key, formatter) {
-  const rows = db.prepare(`SELECT * FROM data WHERE key=?`).get(key);
-  if (!rows) {
-    throw new Error(`No row for key ${key}`);
+/** READ.<key> -> the stored row as { action, value, time }; action = the stored write action (gameclock: the last one). */
+function readValue(readAction) {
+  const key = readAction.slice('READ.'.length);
+  const entry = DB_ROWS[key];
+  const row = entry && selectRow.get(key);
+  if (!row) {
+    throw new Error(`${readAction} not known for read.`);
   }
-  return {
-    key: rows.key,
-    value: rows.value ? formatter(rows.value) : null,
-    action: rows.action,
-    time: rows.time,
-  };
+  return { action: row.action, value: row.value ? entry.parse(row.value) : null, time: row.time };
 }
 
 function writeValue(object) {
-  var { action, time, value } = object;
-  switch (action) {
-    case ACTIONS.AWAY.NAME:
-    case ACTIONS.AWAY.LOGO:
-    case ACTIONS.AWAY.COLOR:
-    case ACTIONS.HOME.POINTS:
-    case ACTIONS.HOME.FOULS:
-    case ACTIONS.HOME.TOL:
-    case ACTIONS.AWAY.POINTS:
-    case ACTIONS.AWAY.FOULS:
-    case ACTIONS.AWAY.TOL:
-    case ACTIONS.TIME.PERIOD:
-    case ACTIONS.POSESSION_ARROW:
-    case ACTIONS.DISPLAY.BACKGROUND:
-    case ACTIONS.DISPLAY.SPONSOR_OF_THE_DAY:
-    case ACTIONS.TIME.IS_PAUSE:
-    case ACTIONS.SETTINGS.GAMETIME:
-      updateValueInDB(action, value, action, time);
-      break;
-    case ACTIONS.TIME.GAMECLOCK.SET:
-    case ACTIONS.TIME.GAMECLOCK.START:
-    case ACTIONS.TIME.GAMECLOCK.PAUSE:
-      updateValueInDB(GAMETIME_DB_KEY, value, action, time);
-      break;
-    case ACTIONS.TIME.TIMEOUT.SET:
-    case ACTIONS.TIME.TIMEOUT.START:
-    case ACTIONS.TIME.TIMEOUT.PAUSE:
-      break;
-    default:
-      throw new Error(JSON.stringify(object) + ' does not include known action.');
+  const { action, time, value } = object;
+  // the gameclock row is written only through TIME.GAMECLOCK.SET|START|PAUSE
+  const key = Object.values(ACTIONS.TIME.GAMECLOCK).includes(action) ? GAMETIME_DB_KEY : action;
+  if (!DB_ROWS[key] || action === GAMETIME_DB_KEY) {
+    throw new Error(JSON.stringify(object) + ' does not include known action.');
   }
+  updateValueInDB(key, value, action, time);
 }
 
 function updateValueInDB(key, value, action, time) {
-  // String(value) keeps the previous storage format (e.g. true -> 'true', null -> 'null'), which readValue() relies on.
-  const params = [String(value), action, time, key];
+  const params = [toDBValue(value), action, time, key];
   try {
-    db.prepare(`UPDATE data SET value=?, action=?, time=? WHERE key=?`).run(...params);
+    updateRow.run(...params);
     if (isDevMode) {
       console.log('UPDATE data', params);
     }
@@ -588,24 +468,18 @@ function updateValueInDB(key, value, action, time) {
  * load a missing file.
  */
 function handleUpload(ws, object) {
-  const reply = (error) => {
+  const answer = (error) => {
     if (error) {
       console.error('Fehler beim Hochladen von ' + object.filename + ':', error.message ?? error);
     }
-    const result = uploadResult(object, error);
-    if (isDevMode) {
-      console.log('OUT: ', result);
-    }
-    if (ws.readyState === WebSocket.OPEN) {
-      ws.send(JSON.stringify(result));
-    }
+    reply(ws, uploadResult(object, error));
   };
 
   let upload;
   try {
     upload = decodeUpload(object);
   } catch (error) {
-    reply(error);
+    answer(error);
     return;
   }
   const filepath = path.join(uploadDir, upload.folder, upload.filename);
@@ -617,12 +491,12 @@ function handleUpload(ws, object) {
       (stats) => {
         // first the new version (all clients reload the file), then the answer to the uploading controller
         broadcastVersion(upload.folder, upload.filename, fileVersion(stats), object.time);
-        reply();
+        answer();
         if (object.action === ACTIONS.UPLOAD.SPONSOR.ADD) {
           sendToWebsockets(ws, { action: object.action, time: object.time, filename: upload.filename });
         }
       },
-      (error) => reply(error),
+      (error) => answer(error),
     )
     .catch((error) => console.error('Fehler nach dem Hochladen von ' + object.filename + ':', error));
 }
@@ -632,15 +506,8 @@ function handleUpload(ws, object) {
  * pages load the new file (client uploads.js, uploadSrc).
  */
 function broadcastVersion(folder, filename, version, time) {
-  const object = { action: ACTIONS.UPLOAD.VERSIONS, value: { [`${folder}/${filename}`]: version }, time };
-  if (isDevMode) {
-    console.log('OUT: ', object);
-  }
-  wss.clients.forEach((client) => {
-    if (client.readyState === WebSocket.OPEN) {
-      client.send(JSON.stringify(object));
-    }
-  });
+  // no sender to skip: all clients get it
+  sendToWebsockets(null, { action: ACTIONS.UPLOAD.VERSIONS, value: { [`${folder}/${filename}`]: version }, time });
 }
 
 function removeFromFS(filepath) {
@@ -651,43 +518,25 @@ function removeFromFS(filepath) {
   });
 }
 
-/**
- * Lists the uploaded files of a folder (logos, sponsors, backgrounds, sounds) in uploadDir, without hidden files.
- */
-function readFilesFromFS(folder) {
-  const folderPath = path.join(uploadDir, folder);
-  if (!fs.existsSync(folderPath)) {
-    return [];
-  }
-  return fs.readdirSync(folderPath).filter((file) => !file.startsWith('.'));
-}
-
+/** Sends to all clients except `ws` (the sender of a write action). */
 function sendToWebsockets(ws, object) {
   if (isDevMode) {
     console.log('OUT: ', object);
   }
+  const message = JSON.stringify(object);
   wss.clients.forEach((client) => {
     if (client !== ws && client.readyState === WebSocket.OPEN) {
-      client.send(JSON.stringify(object));
+      client.send(message);
     }
   });
 }
 
-function getFolder(action) {
-  switch (action) {
-    case ACTIONS.UPLOAD.LOGO:
-    case READ_ACTIONS.UPLOAD.AVAILABLE_LOGOS:
-      return 'logos';
-    case ACTIONS.UPLOAD.SPONSOR.ADD:
-    case ACTIONS.UPLOAD.SPONSOR.DELETE:
-    case READ_ACTIONS.UPLOAD.AVAILABLE_SPONSORS:
-      return 'sponsors';
-    case ACTIONS.UPLOAD.BACKGROUND:
-    case READ_ACTIONS.UPLOAD.AVAILABLE_BACKGROUNDS:
-      return 'backgrounds';
-    case READ_ACTIONS.UPLOAD.AVAILABLE_SOUNDS:
-      return 'sounds';
-    default:
-      throw new Error(action + ' does not include known action for folder selection.');
+/** Answers only `ws` (READ.*, upload results). */
+function reply(ws, object) {
+  if (isDevMode) {
+    console.log('OUT: ', object);
+  }
+  if (ws.readyState === WebSocket.OPEN) {
+    ws.send(JSON.stringify(object));
   }
 }

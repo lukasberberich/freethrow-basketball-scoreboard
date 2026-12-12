@@ -3,9 +3,15 @@ export { ACTIONS, READ_ACTIONS, GAMETIME_DB_KEY } from '../../shared/actions.js'
 // soundboard helpers (also used by the server)
 export * from '../../shared/soundboard.js';
 export { safeFileName } from '../../shared/filenames.js';
+export { isHexColor } from '../../shared/colors.js';
 import { transliterate } from '../../shared/filenames.js';
 
 import { uploadSrc } from './uploads.js';
+
+/** The server's WebSocket, on the host the page was loaded from (see AGENTS.md, "Known gotchas"). */
+export function getWebSocketUrl() {
+  return `ws://${window.location.hostname}:8080`;
+}
 
 /**
  *
@@ -26,16 +32,8 @@ export function readValue(ws, action) {
  * @param {*} object
  */
 export function sendValue(ws, object) {
-  object.time = getISOTime();
+  object.time = new Date().toISOString();
   ws.send(JSON.stringify(object));
-}
-
-/**
- *
- * @returns dateTime as ISO-String
- */
-export function getISOTime() {
-  return new Date().toISOString();
 }
 
 /**
@@ -131,7 +129,7 @@ export function getMainStyle(getBackground, getTextColor, additionalStyles = {},
     style.background = `${NO_BACKGROUND_COLOR} center / cover no-repeat url("${url}")`;
   }
 
-  style.color = getTextColor() ?? '#000000';
+  style.color = getTextColor() ?? DEFAULT_DISPLAY_TEXT_COLOR;
 
   return style;
 }
@@ -231,6 +229,19 @@ export function logoAfterDelete(logo, deleted) {
 }
 
 /**
+ * Background state after deleting an uploaded background: a deleted default is no default anymore, and a deleted
+ * current background falls back to the default (or none).
+ *
+ * @param {{ background: string, defaultBackground: string | null }} state
+ * @param {string} deleted file name
+ * @returns {{ background: string, defaultBackground: string | null }}
+ */
+export function backgroundAfterDelete({ background, defaultBackground }, deleted) {
+  const newDefault = defaultBackground === deleted ? null : defaultBackground;
+  return { background: background === deleted ? (newDefault ?? '') : background, defaultBackground: newDefault };
+}
+
+/**
  * Image URL of a team logo: the uploaded file (with its version, see uploadSrc), or the basketball SVG without a logo.
  *
  * @param {string | null | undefined} logo file name in logos/
@@ -276,30 +287,4 @@ export function getLeftTeam(controllerSwapped, displayMirrored) {
 
 export function otherTeam(team) {
   return team === 'home' ? 'away' : 'home';
-}
-
-/**
- *
- * @param {string} id
- * @returns
- */
-export function getElementById(id) {
-  var result = document.getElementById(id);
-  if (!result) {
-    throw new Error('Element with ID ' + id + ' not found!');
-  }
-  return result;
-}
-
-/**
- *
- * @param {string} query
- * @returns
- */
-export function querySelector(query) {
-  var result = document.querySelector(query);
-  if (!result) {
-    throw new Error('Element with Query ' + query + ' not found!');
-  }
-  return result;
 }

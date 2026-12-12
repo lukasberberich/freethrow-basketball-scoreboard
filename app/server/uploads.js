@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { ACTIONS } from '../shared/actions.js';
+import { ACTIONS, READ_ACTIONS } from '../shared/actions.js';
 import { isSoundFile } from '../shared/soundboard.js';
 import { safeFileName } from '../shared/filenames.js';
 
@@ -11,6 +11,38 @@ export const UPLOAD_ACTION_FOLDERS = {
   [ACTIONS.UPLOAD.BACKGROUND]: 'backgrounds',
   [ACTIONS.UPLOAD.SOUND]: 'sounds',
 };
+
+/** Delete actions and the folder in uploadDir they delete from. */
+export const UPLOAD_DELETE_FOLDERS = {
+  [ACTIONS.UPLOAD.LOGO_DELETE]: 'logos',
+  [ACTIONS.UPLOAD.SPONSOR.DELETE]: 'sponsors',
+  [ACTIONS.UPLOAD.BACKGROUND_DELETE]: 'backgrounds',
+  [ACTIONS.UPLOAD.SOUND_DELETE]: 'sounds',
+};
+
+/** READ.UPLOAD.AVAILABLE_* and the folder in uploadDir they list. */
+export const UPLOAD_LIST_FOLDERS = {
+  [READ_ACTIONS.UPLOAD.AVAILABLE_LOGOS]: 'logos',
+  [READ_ACTIONS.UPLOAD.AVAILABLE_SPONSORS]: 'sponsors',
+  [READ_ACTIONS.UPLOAD.AVAILABLE_BACKGROUNDS]: 'backgrounds',
+  [READ_ACTIONS.UPLOAD.AVAILABLE_SOUNDS]: 'sounds',
+};
+
+/**
+ * The uploaded files of a folder in uploadDir, without hidden files; in sounds/ only sound files.
+ *
+ * @param {string} uploadDir
+ * @param {string} folder
+ * @returns {string[]}
+ */
+export function listUploads(uploadDir, folder) {
+  const folderPath = path.join(uploadDir, folder);
+  if (!fs.existsSync(folderPath)) {
+    return [];
+  }
+  const files = fs.readdirSync(folderPath).filter((file) => !file.startsWith('.'));
+  return folder === 'sounds' ? files.filter(isSoundFile) : files;
+}
 
 export function isUploadAction(action) {
   return Object.hasOwn(UPLOAD_ACTION_FOLDERS, action);
@@ -81,8 +113,11 @@ export function readUploadVersions(uploadDir, folders) {
       continue;
     }
     for (const file of fs.readdirSync(folderPath)) {
+      if (file.startsWith('.')) {
+        continue;
+      }
       const stats = fs.statSync(path.join(folderPath, file));
-      if (!file.startsWith('.') && stats.isFile()) {
+      if (stats.isFile()) {
         versions[`${folder}/${file}`] = fileVersion(stats);
       }
     }
