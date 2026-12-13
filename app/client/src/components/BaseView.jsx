@@ -3,6 +3,7 @@ import * as m from '../main';
 import * as g from '../gametime';
 import ReconnectingWebSocket from 'reconnecting-websocket';
 import { updateUploadVersions } from '../uploadVersions';
+import { createPointsAnimator } from '../pointsAnimation';
 
 export function BaseView(props) {
   let [state, setState] = createStore({
@@ -149,34 +150,55 @@ export function BaseView(props) {
     }
   };
 
+  /** Per team: applies new points, an increase while a period is shown with "+n" (see pointsAnimation.js). */
+  const pointsAnimators = {
+    home: createTeamPointsAnimator('home'),
+    away: createTeamPointsAnimator('away'),
+  };
+
   /**
-   * Sets a team's points; while a period is shown, an increase first shows "+n" over the points (the markup's
-   * `#home` / `#away .points-container .animation`).
-   *
    * @param {'home' | 'away'} team
    * @param {number} newValue
    */
   function setPointsAnimated(team, newValue) {
-    const setValue = (v) => setState(team, 'points', v);
-    var diff = newValue - state[team].points;
-    if (diff < 1 || state.time.period === 0) {
-      setValue(newValue);
-    } else {
-      var div = document.querySelector(`#${team} .points-container .animation`);
-      div.firstChild.innerHTML = addNumberDisplay(diff);
-      div.classList.add('setWithAnimate_Container');
-      div.firstChild.classList.add('setWithAnimate_Number');
-      setTimeout(() => setValue(newValue), 1000);
-      setTimeout(() => {
-        div.firstChild.innerHTML = '';
-        div.classList.remove('setWithAnimate_Container');
-        div.firstChild.classList.remove('setWithAnimate_Number');
-      }, 2000);
-    }
+    pointsAnimators[team](newValue, state.time.period !== 0);
   }
 
-  function addNumberDisplay(number) {
-    return number < 1 ? '' + number : '+' + number;
+  /**
+   * The "+n" overlay is the markup's `#home` / `#away .points-container .animation` (looked up on every call, the
+   * View's blocks follow the team).
+   *
+   * @param {'home' | 'away'} team
+   */
+  function createTeamPointsAnimator(team) {
+    const getDiv = () => document.querySelector(`#${team} .points-container .animation`);
+    const hide = (div) => {
+      div.firstChild.innerHTML = '';
+      div.classList.remove('setWithAnimate_Container');
+      div.firstChild.classList.remove('setWithAnimate_Number');
+    };
+    return createPointsAnimator({
+      getPoints: () => state[team].points,
+      setPoints: (v) => setState(team, 'points', v),
+      showAnimation: (diff) => {
+        const div = getDiv();
+        if (!div) {
+          return;
+        }
+        // remove and re-add the classes (with a reflow in between), so a running animation starts over
+        hide(div);
+        void div.offsetWidth;
+        div.firstChild.innerHTML = '+' + diff;
+        div.classList.add('setWithAnimate_Container');
+        div.firstChild.classList.add('setWithAnimate_Number');
+      },
+      hideAnimation: () => {
+        const div = getDiv();
+        if (div) {
+          hide(div);
+        }
+      },
+    });
   }
 
   /** Team shown on the left / right of the display (follows the controller, see m.getLeftTeam). */

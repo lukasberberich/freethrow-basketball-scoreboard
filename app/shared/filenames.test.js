@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { safeFileName } from './filenames.js';
+import { isStoredImageFile, safeFileName } from './filenames.js';
 
 describe('safeFileName', () => {
   it('keeps plain names', () => {
@@ -29,6 +29,20 @@ describe('safeFileName', () => {
   it('refuses empty names, dot files and names without usable characters', () => {
     for (const name of ['', undefined, null, '.', '..', '.hidden.png', 'logos/..', '日本.png']) {
       expect(safeFileName(name)).toBe('');
+    }
+  });
+});
+
+describe('isStoredImageFile', () => {
+  it('accepts png, jpg, jpeg and webp in any case', () => {
+    for (const name of ['a.png', 'a.jpg', 'a.jpeg', 'a.webp', 'A.PNG', 'b.JpEg']) {
+      expect(isStoredImageFile(name)).toBe(true);
+    }
+  });
+
+  it('refuses other types and names without an extension', () => {
+    for (const name of ['a.html', 'a.svg', 'a.gif', 'a.png.html', 'png', '', null, undefined]) {
+      expect(isStoredImageFile(name)).toBe(false);
     }
   });
 });

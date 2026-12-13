@@ -33,7 +33,7 @@ export function AlertDialog() {
 
   return (
     <>
-      <dialog class="alert-dialog" ref={dialog}>
+      <dialog class="alert-dialog" ref={dialog} onClose={() => setOpen(false)}>
         <h4>{title()}</h4>
         <p>{text()}</p>
         <button type="submit" class="btn btn-add confirm" onClick={() => closeAlertDialog()}>

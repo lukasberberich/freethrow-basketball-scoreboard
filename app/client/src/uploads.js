@@ -79,6 +79,24 @@ export function addUploadedFiles(list, filenames) {
 }
 
 /**
+ * The local list brought in line with the server's (READ.UPLOAD.AVAILABLE_*): files gone from the server are dropped,
+ * the local order of the others is kept, new ones are appended in the server's order. Returns `list` itself if nothing
+ * changed, so the signal does not re-render.
+ *
+ * @param {string[]} list local list (its order is the controller's)
+ * @param {string[]} available the files on the server
+ * @returns {string[]}
+ */
+export function mergeUploadList(list, available) {
+  const onServer = new Set(available);
+  const kept = list.filter((f) => onServer.has(f));
+  const local = new Set(kept);
+  const merged = [...kept, ...available.filter((f) => !local.has(f))];
+  const unchanged = merged.length === list.length && merged.every((f, i) => f === list[i]);
+  return unchanged ? list : merged;
+}
+
+/**
  * URL of an uploaded file, with its version (file mtime from the server, see UPLOAD.VERSIONS) as `?v=`: the URL changes
  * when the file is replaced, so open pages load the new file and the browser may cache every version for good.
  *

@@ -37,3 +37,19 @@ export function safeFileName(name) {
   }
   return safe;
 }
+
+/**
+ * Formats uploaded images are stored in: the controller converts every other format to PNG before uploading
+ * (getUploadImageTarget in client/src/images.js). The server stores images only under these extensions, so an upload
+ * can never become e.g. an .html or .svg file served from the scoreboard's origin.
+ */
+export const STORED_IMAGE_EXTENSIONS = ['png', 'jpg', 'jpeg', 'webp'];
+
+/** Whether `filename` has one of STORED_IMAGE_EXTENSIONS (case ignored). */
+export function isStoredImageFile(filename) {
+  const name = String(filename ?? '');
+  if (!name.includes('.')) {
+    return false;
+  }
+  return STORED_IMAGE_EXTENSIONS.includes(name.split('.').pop().toLowerCase());
+}

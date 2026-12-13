@@ -178,15 +178,18 @@ Every client opens a WebSocket to `ws://<host>:8080` and exchanges JSON messages
   kept, never enlarged; png/jpg/webp keep their format, gif/bmp/avif/svg become PNG; SVG is always rasterized, never
   stored as is, since a script in it would run on the scoreboard's origin). The server only decodes it and writes it to
   `<uploadDir>/{logos|sponsors|backgrounds}/` under its `safeFileName()` (`decodeUpload()` in
-  [app/server/uploads.js](app/server/uploads.js), tested in `uploads.test.js`; also for `UPLOAD.SOUND`). Once the file
-  is written, or the upload failed, the server answers **only the uploading socket** with `UPLOAD.RESULT` =
-  `{ upload, filename, ok }` (`filename` as the client sent it); `UPLOAD.SPONSOR.ADD` is broadcast to the others only
-  after the write. The controller uploads several selected files one after the other and waits for each answer
-  (`createUploadTracker()` in [app/client/src/uploads.js](app/client/src/uploads.js): no answer within `UPLOAD_TIMEOUT`
-  = 30 s counts as failed); the loading animation runs until then, failures are shown in one alert. Drag & drop uses the
-  same path: `dropFiles(getInput, isDisabled)` ([dropFiles.js](app/client/src/dropFiles.js)) puts dropped files into the
-  upload's file input and fires its `change` (styling: `.drop-target` in main.css, optional `data-drop-label` = text in
-  the middle; a drop zone must not scroll itself, its overlay would scroll away); the Controller calls
+  [app/server/uploads.js](app/server/uploads.js), tested in `uploads.test.js`; also for `UPLOAD.SOUND`). Images are
+  refused unless file name and data URL are png / jpg / jpeg / webp (`isStoredImageFile()` in
+  [app/shared/filenames.js](app/shared/filenames.js)), so no client can store e.g. an `.html` or `.svg` file that would
+  be served from the scoreboard's origin. Once the file is written, or the upload failed, the server answers **only the
+  uploading socket** with `UPLOAD.RESULT` = `{ upload, filename, ok }` (`filename` as the client sent it);
+  `UPLOAD.SPONSOR.ADD` is broadcast to the others only after the write. The controller uploads several selected files
+  one after the other and waits for each answer (`createUploadTracker()` in
+  [app/client/src/uploads.js](app/client/src/uploads.js): no answer within `UPLOAD_TIMEOUT` = 30 s counts as failed);
+  the loading animation runs until then, failures are shown in one alert. Drag & drop uses the same path:
+  `dropFiles(getInput, isDisabled)` ([dropFiles.js](app/client/src/dropFiles.js)) puts dropped files into the upload's
+  file input and fires its `change` (styling: `.drop-target` in main.css, optional `data-drop-label` = text in the
+  middle; a drop zone must not scroll itself, its overlay would scroll away); the Controller calls
   `preventFileDropNavigation()` so a file dropped elsewhere does not make the browser leave the page. `uploadDir` is
   `data/uploads/` (git-ignored; packaged: `uploads/` next to the exe), also with `--dev`: the Vite dev server proxies
   `/logos/`, `/sponsors/`, `/backgrounds/` and `/sounds/` to the Node server ([app/vite.config.js](app/vite.config.js)).

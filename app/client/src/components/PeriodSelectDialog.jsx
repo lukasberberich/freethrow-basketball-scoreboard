@@ -43,7 +43,7 @@ export function PeriodSelectDialog() {
 
   return (
     <>
-      <dialog class="period-dialog" ref={dialog}>
+      <dialog class="period-dialog" ref={dialog} onClose={() => setOpen(false)}>
         <form method="dialog">
           <label class="center fs-2 r-1 cs-2">PERIODE AUSWÄHLEN</label>
           <select name="period" class="fs-2 r-2 cs-2" ref={periodSelect}>

@@ -42,7 +42,7 @@ export function NumberInputDialog() {
 
   return (
     <>
-      <dialog class="input-number-dialog" ref={dialog}>
+      <dialog class="input-number-dialog" ref={dialog} onClose={() => setOpen(false)}>
         <form method="dialog">
           <label class="fs-2 center r-1 cs-2">{label()}</label>
           <input class="fs-2 r-2 cs-2" type="number" min={min()} ref={input} />

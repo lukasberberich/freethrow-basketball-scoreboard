@@ -37,6 +37,8 @@ export function sendValue(ws, object) {
 }
 
 /**
+ * Time left of a clock received as START: its value minus the time elapsed since it was sent. Never below 0: a START
+ * that ran out in the meantime (e.g. the stored one read back after the game ended) must not run the clock again.
  *
  * @param {number} oldTimer in tenthseconds
  * @param {string} isoDateFromWebsocketRequest
@@ -47,7 +49,7 @@ export function getNewTimerToStart(oldTimer, isoDateFromWebsocketRequest) {
   var oldTimerInMs = oldTimer * 100;
   var newTimerInMs = oldTimerInMs - diffInMs;
 
-  return parseInt(newTimerInMs / 100);
+  return Math.max(0, parseInt(newTimerInMs / 100));
 }
 
 export function minutes(value) {
@@ -56,6 +58,22 @@ export function minutes(value) {
 
 export function seconds(value) {
   return value * 10;
+}
+
+/**
+ * Timer until a time of day today (the game clock dialog's "Uhrzeit" mode, e.g. the pregame countdown to the tip-off).
+ * The time has whole minutes, so for the current minute it is already past: then the result is <= 0 and the caller
+ * must not start the clock (its first tick would end PREGAME at once).
+ *
+ * @param {string} time 'HH:MM' (value of an <input type="time">)
+ * @param {Date} [now]
+ * @returns {number} tenths of a second, <= 0 if the time has passed
+ */
+export function getTimerUntil(time, now = new Date()) {
+  const [hours, minutes] = String(time).split(':').map(Number);
+  const target = new Date(now);
+  target.setHours(hours, minutes, 0, 0);
+  return Math.trunc((target.getTime() - now.getTime()) / 100);
 }
 
 /**
@@ -287,4 +305,24 @@ export function getLeftTeam(controllerSwapped, displayMirrored) {
 
 export function otherTeam(team) {
   return team === 'home' ? 'away' : 'home';
+}
+
+/** Elements in which the spacebar types or picks something, so it must not toggle the game clock. */
+const SPACE_KEY_TAGS = ['INPUT', 'SELECT', 'TEXTAREA'];
+
+/**
+ * Whether a key press toggles the game clock: the spacebar, unless a dialog is open (the game clock and period dialogs
+ * are only allowed while the clock is stopped) or the focus is in a form field. A focused button outside a dialog does
+ * not count: it keeps the focus after a click, and space must not press it again.
+ *
+ * @param {string} key KeyboardEvent.key
+ * @param {{ tagName?: string, isContentEditable?: boolean } | null} target the focused element
+ * @param {boolean} dialogOpen whether any <dialog> is open
+ * @returns {boolean}
+ */
+export function isGameClockShortcut(key, target, dialogOpen) {
+  if (key !== ' ' || dialogOpen) {
+    return false;
+  }
+  return !SPACE_KEY_TAGS.includes(target?.tagName) && !target?.isContentEditable;
 }

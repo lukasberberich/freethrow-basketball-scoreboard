@@ -77,6 +77,18 @@ describe('decodeUpload', () => {
     }
   });
 
+  it('refuses images whose name is not png / jpg / jpeg / webp, whatever the data says', () => {
+    for (const filename of ['a.html', 'a.svg', 'a.gif', 'a.js', 'a.png.html', 'noextension']) {
+      for (const action of [ACTIONS.UPLOAD.LOGO, ACTIONS.UPLOAD.SPONSOR.ADD, ACTIONS.UPLOAD.BACKGROUND]) {
+        expect(() => decodeUpload({ action, filename, value: PNG })).toThrow('Unsupported image file');
+      }
+    }
+  });
+
+  it('accepts image extensions in any case', () => {
+    expect(decodeUpload({ action: ACTIONS.UPLOAD.LOGO, filename: 'Logo.PNG', value: PNG }).filename).toBe('Logo.PNG');
+  });
+
   it('stores sounds unchanged, whatever MIME type the browser sent', () => {
     for (const value of [
       'data:audio/mpeg;base64,AAAA',

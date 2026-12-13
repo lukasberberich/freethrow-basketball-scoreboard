@@ -4,6 +4,7 @@ import {
   createUploadTracker,
   getOverwriteQuestion,
   getOverwrites,
+  mergeUploadList,
   mergeVersions,
   uploadSrc,
   UPLOAD_TIMEOUT,
@@ -62,6 +63,35 @@ describe('createUploadTracker', () => {
     await expect(first).resolves.toBe(false);
     tracker.handleResult({ upload: 'UPLOAD.LOGO', filename: 'a.png', ok: true });
     await expect(second).resolves.toBe(true);
+  });
+});
+
+describe('mergeUploadList', () => {
+  it('replaces a deleted file with a new one when the length stays the same', () => {
+    expect(mergeUploadList(['a.png', 'b.png'], ['a.png', 'c.png'])).toEqual(['a.png', 'c.png']);
+  });
+
+  it('keeps the local order and appends new files in the server order', () => {
+    expect(mergeUploadList(['c.png', 'a.png'], ['a.png', 'b.png', 'c.png', 'd.png'])).toEqual([
+      'c.png',
+      'a.png',
+      'b.png',
+      'd.png',
+    ]);
+  });
+
+  it('drops files that are gone from the server', () => {
+    expect(mergeUploadList(['a.png', 'b.png', 'c.png'], ['c.png', 'a.png'])).toEqual(['a.png', 'c.png']);
+  });
+
+  it('fills an empty list and empties it', () => {
+    expect(mergeUploadList([], ['b.png', 'a.png'])).toEqual(['b.png', 'a.png']);
+    expect(mergeUploadList(['a.png'], [])).toEqual([]);
+  });
+
+  it('returns the same list if nothing changed (no re-render)', () => {
+    const list = ['b.png', 'a.png'];
+    expect(mergeUploadList(list, ['a.png', 'b.png'])).toBe(list);
   });
 });
 

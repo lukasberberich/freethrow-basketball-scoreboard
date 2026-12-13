@@ -1,7 +1,20 @@
 import { describe, expect, it } from 'vitest';
-import { getScaledSize, getSvgSize, getUploadImageTarget, UPLOAD_IMAGE_ACCEPT } from './images.js';
+import { isStoredImageFile } from '../../shared/filenames.js';
+import {
+  getScaledSize,
+  getSvgSize,
+  getUploadImageTarget,
+  UPLOAD_IMAGE_ACCEPT,
+  UPLOAD_IMAGE_EXTENSIONS,
+} from './images.js';
 
 describe('getUploadImageTarget', () => {
+  it('only produces names the server stores (isStoredImageFile, shared/filenames.js)', () => {
+    for (const extension of UPLOAD_IMAGE_EXTENSIONS) {
+      expect(isStoredImageFile(getUploadImageTarget('bild.' + extension).filename)).toBe(true);
+    }
+  });
+
   it('keeps png, jpg, jpeg and webp with their own type', () => {
     expect(getUploadImageTarget('a.png')).toEqual({ filename: 'a.png', type: 'image/png', vector: false });
     expect(getUploadImageTarget('a.JPG')).toEqual({ filename: 'a.JPG', type: 'image/jpeg', vector: false });

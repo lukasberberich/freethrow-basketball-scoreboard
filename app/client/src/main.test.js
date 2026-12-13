@@ -12,6 +12,8 @@ import {
   logoAfterDelete,
   getNewTimerToStart,
   getTimeToDisplay,
+  getTimerUntil,
+  isGameClockShortcut,
   minutes,
   normalizeLogo,
   otherTeam,
@@ -85,6 +87,12 @@ describe('getNewTimerToStart', () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date('2026-12-03T18:00:00.000Z'));
     expect(getNewTimerToStart(seconds(24), '2026-12-03T18:00:00.000Z')).toBe(seconds(24));
+  });
+
+  it('never returns less than 0 for a START that has run out', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-12-03T20:00:00.000Z'));
+    expect(getNewTimerToStart(seconds(5), '2026-12-03T18:00:00.000Z')).toBe(0);
   });
 
   it('drops partial tenths', () => {
@@ -283,5 +291,51 @@ describe('backgroundAfterDelete', () => {
       background: 'c.jpg',
       defaultBackground: null,
     });
+  });
+});
+
+describe('isGameClockShortcut', () => {
+  const button = { tagName: 'BUTTON' };
+
+  it('toggles the clock with space on the page and on a focused button', () => {
+    expect(isGameClockShortcut(' ', { tagName: 'BODY' }, false)).toBe(true);
+    expect(isGameClockShortcut(' ', button, false)).toBe(true);
+    expect(isGameClockShortcut(' ', null, false)).toBe(true);
+  });
+
+  it('ignores other keys', () => {
+    expect(isGameClockShortcut('Enter', button, false)).toBe(false);
+    expect(isGameClockShortcut('a', { tagName: 'BODY' }, false)).toBe(false);
+  });
+
+  it('ignores space in form fields', () => {
+    for (const tagName of ['INPUT', 'SELECT', 'TEXTAREA']) {
+      expect(isGameClockShortcut(' ', { tagName }, false)).toBe(false);
+    }
+    expect(isGameClockShortcut(' ', { tagName: 'DIV', isContentEditable: true }, false)).toBe(false);
+  });
+
+  it('ignores space while a dialog is open, also on its buttons', () => {
+    expect(isGameClockShortcut(' ', button, true)).toBe(false);
+    expect(isGameClockShortcut(' ', { tagName: 'BODY' }, true)).toBe(false);
+  });
+});
+
+describe('getTimerUntil', () => {
+  const now = new Date(2026, 11, 13, 18, 59, 30, 0); // local time 18:59:30.0
+
+  it('counts the tenths of a second until the time today', () => {
+    expect(getTimerUntil('19:00', now)).toBe(seconds(30));
+    expect(getTimerUntil('20:15', now)).toBe(minutes(75) + seconds(30));
+  });
+
+  it('is <= 0 for the current minute and earlier times', () => {
+    expect(getTimerUntil('18:59', now)).toBe(-seconds(30));
+    expect(getTimerUntil('18:00', now)).toBeLessThan(0);
+  });
+
+  it('drops partial tenths', () => {
+    expect(getTimerUntil('19:00', new Date(2026, 11, 13, 18, 59, 59, 950))).toBe(0);
+    expect(getTimerUntil('19:00', new Date(2026, 11, 13, 18, 59, 59, 850))).toBe(1);
   });
 });

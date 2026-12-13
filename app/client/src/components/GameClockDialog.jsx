@@ -1,5 +1,6 @@
 import { createEffect, createSignal, For, on, Show } from 'solid-js';
 import * as m from '../main';
+import { openAlertDialog } from './AlertDialog';
 
 const [open, setOpen] = createSignal(false);
 const [isPregame, setIsPregame] = createSignal(true);
@@ -73,10 +74,7 @@ export function GameClockDialog() {
   function getTime() {
     let timer;
     if (timerMode() === 'uhrzeit') {
-      const selectedTime = new Date();
-      selectedTime.setHours(Number(uhrzeitInput.value.split(':')[0]), Number(uhrzeitInput.value.split(':')[1]), 0);
-      var diffInMs = selectedTime.getTime() - new Date().getTime();
-      timer = parseInt(diffInMs / 100);
+      timer = m.getTimerUntil(uhrzeitInput.value);
     }
     if (timerMode() === 'ablaufzeit') {
       timer =
@@ -88,7 +86,7 @@ export function GameClockDialog() {
 
   return (
     <>
-      <dialog class="gameclock-dialog" ref={dialog}>
+      <dialog class="gameclock-dialog" ref={dialog} onClose={() => setOpen(false)}>
         <form method="dialog" name="gameclock-dialog-form" class={isPregame() ? 'four-rows' : 'three-rows'}>
           <label class="center fs-2 rs-1 cs-8">GAMECLOCK</label>
           <Show when={isPregame()}>
@@ -135,7 +133,13 @@ export function GameClockDialog() {
             type="button"
             onClick={() => {
               if (document.forms['gameclock-dialog-form'].checkValidity()) {
-                props.setValue(getTime());
+                const time = getTime();
+                // `min` of the time input only works to the minute: the current minute is already past
+                if (timerMode() === 'uhrzeit' && time.timer <= 0) {
+                  openAlertDialog('UHRZEIT LIEGT IN DER VERGANGENHEIT', 'Bitte eine spätere Uhrzeit wählen.');
+                  return;
+                }
+                props.setValue(time);
                 if (timerMode() === 'uhrzeit') {
                   props.startGameclock();
                 }

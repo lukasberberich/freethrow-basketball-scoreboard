@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { ACTIONS, READ_ACTIONS } from '../shared/actions.js';
 import { isSoundFile } from '../shared/soundboard.js';
-import { safeFileName } from '../shared/filenames.js';
+import { isStoredImageFile, safeFileName } from '../shared/filenames.js';
 
 /** Upload actions and the folder in uploadDir their files go to. */
 export const UPLOAD_ACTION_FOLDERS = {
@@ -49,9 +49,11 @@ export function isUploadAction(action) {
 }
 
 /**
- * Checks an upload message and decodes its data URL. Images are already scaled by the controller (m.scaleImage) and
- * must be png / jpg / jpeg / webp; sounds are stored unchanged, their data URL's MIME type is not checked (browsers send
- * '' or application/octet-stream for some audio files), only the file extension (shared/soundboard.js).
+ * Checks an upload message and decodes its data URL. Images are already scaled by the controller (m.scaleImage); their
+ * file name and data URL must both be png / jpg / jpeg / webp (shared/filenames.js), so no other file type (e.g. .html,
+ * .svg with a script) can be stored and served from the scoreboard's origin. Sounds are stored unchanged, their data
+ * URL's MIME type is not checked (browsers send '' or application/octet-stream for some audio files), only the file
+ * extension (shared/soundboard.js).
  *
  * @param {{ action: string, filename?: string, value?: string }} object
  * @returns {{ folder: string, filename: string, data: Buffer }} filename: safeFileName (no path, URL-safe)
@@ -68,6 +70,9 @@ export function decodeUpload({ action, filename, value }) {
   const isSound = action === ACTIONS.UPLOAD.SOUND;
   if (isSound && !isSoundFile(name)) {
     throw new Error('Unsupported sound file ' + name);
+  }
+  if (!isSound && !isStoredImageFile(name)) {
+    throw new Error('Unsupported image file ' + name);
   }
   const pattern = isSound ? /^data:[^,;]*;base64,(.*)$/s : /^data:image\/(?:png|jpg|jpeg|webp);base64,(.*)$/s;
   const matches = pattern.exec(String(value ?? ''));

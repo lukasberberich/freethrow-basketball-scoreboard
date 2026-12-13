@@ -27,6 +27,7 @@ import {
   getOverwriteQuestion,
   getOverwrites,
   MAX_SOUND_FILE_SIZE,
+  mergeUploadList,
   readFileAsDataUrl,
 } from '../uploads';
 
@@ -63,6 +64,19 @@ export function Controller() {
   function setGameClockIntervall(intervall) {
     gameClockIntervall = intervall;
     setGameClockRunning(!!intervall);
+  }
+  // the 3 s between the end of a period and the start of its pause (gameClockTick, CLOCK_END.START_PAUSE)
+  let pauseStartTimeout = null;
+  function cancelPauseStart() {
+    clearTimeout(pauseStartTimeout);
+    pauseStartTimeout = null;
+  }
+  /**
+   * The clock runs, or the pause after a period is about to start: clock, period and game must not be changed by hand
+   * now (the pending pause start would overwrite them).
+   */
+  function isGameClockBusy() {
+    return !!gameClockIntervall || pauseStartTimeout !== null;
   }
   let [period, setPeriod] = createSignal(0);
   let [posessionArrow, setPosessionArrow] = createSignal(null);
@@ -202,15 +216,17 @@ export function Controller() {
       case m.ACTIONS.TIME.GAMECLOCK.SET:
       case m.ACTIONS.TIME.GAMECLOCK.PAUSE:
       case m.GAMETIME_DB_KEY:
+        cancelPauseStart();
         if (gameClockIntervall) {
           setGameClockIntervall(clearInterval(gameClockIntervall));
         }
         setGameClockTime({ timer: value });
         break;
       case m.ACTIONS.TIME.GAMECLOCK.START:
+        cancelPauseStart();
         var newTimer = m.getNewTimerToStart(value, time);
         setGameClockTime({ timer: newTimer });
-        if (!gameClockIntervall && newTimer !== 0) {
+        if (!gameClockIntervall && newTimer > 0) {
           setGameClockIntervall(setInterval(gameClockTick, 100));
         }
         break;
@@ -240,12 +256,7 @@ export function Controller() {
         setAvailableLogos(value);
         break;
       case m.READ_ACTIONS.UPLOAD.AVAILABLE_SPONSORS:
-        if (sponsorsList().length < value.length) {
-          setSponsorsList([...sponsorsList(), ...value.filter((s) => !sponsorsList().includes(s))]);
-        }
-        if (sponsorsList().length > value.length) {
-          setSponsorsList(sponsorsList().filter((s) => value.includes(s)));
-        }
+        setSponsorsList(mergeUploadList(sponsorsList(), value));
         break;
       case m.ACTIONS.CONFIG.DEFAULT_BACKGROUND:
         setDefaultBackground(value || null);
@@ -683,6 +694,7 @@ export function Controller() {
     }
     if (sponsorsList().length === 0) {
       openAlertDialog('KEINE SPONSOREN', "Bitte erst über den '+'-Knopf Sponsoren hochladen.");
+      return;
     }
     setSponsorsPlaying(true);
     m.sendValue(websocket, { action: m.ACTIONS.UPLOAD.SPONSOR.PLAY });
@@ -694,7 +706,7 @@ export function Controller() {
   }
 
   function openPeriodDialog() {
-    if (gameClockIntervall) {
+    if (isGameClockBusy()) {
       openAlertDialog('GAMECLOCK LÄUFT', 'Perioden können nur bei stehender Gameclock angepasst werden');
       return;
     }
@@ -710,7 +722,7 @@ export function Controller() {
   }
 
   function openSettingsDialog() {
-    if (gameClockIntervall) {
+    if (isGameClockBusy()) {
       openAlertDialog(
         'GAMECLOCK LÄUFT',
         'Die Spielzeit-Einstellungen können nur bei stehender Gameclock geändert werden.',
@@ -730,7 +742,7 @@ export function Controller() {
   }
 
   function openGameClockDialog() {
-    if (gameClockIntervall) {
+    if (isGameClockBusy()) {
       openAlertDialog('GAMECLOCK NICHT EINSTELLBAR', 'DIE GAMECLOCK MUSS STEHEN, UM SIE NEU EINSTELLEN ZU KÖNNEN');
       return;
     }
@@ -778,7 +790,8 @@ export function Controller() {
     setGameClockIntervall(clearInterval(gameClockIntervall));
     switch (result.end) {
       case c.CLOCK_END.START_PAUSE:
-        setTimeout(() => {
+        pauseStartTimeout = setTimeout(() => {
+          pauseStartTimeout = null;
           setGameClockTime({ timer: result.pauseTimer, action: m.ACTIONS.TIME.GAMECLOCK.START });
           setGameClockIntervall(setInterval(gameClockTick, 100));
           setIsCurrentlyPause(true);
@@ -788,12 +801,23 @@ export function Controller() {
         startNextPeriod();
         break;
       case c.CLOCK_END.ASK_OVERTIME:
+        storeGameClockEnd();
         openConfirmDialog('UNENTSCHIEDEN – VERLÄNGERUNG STARTEN?', startOvertime, '');
         break;
       default:
         // GAME_OVER: the clock stays stopped
+        storeGameClockEnd();
         break;
     }
+  }
+
+  /**
+   * At the end of the game the clock stays at 0: store that, otherwise the DB keeps the last START and every reload
+   * reads a running clock back. (Not after a period: the pause's START or the next period's SET follows anyway, and a
+   * SET received in the 3 s before the pause would cancel a second controller's pause start.)
+   */
+  function storeGameClockEnd() {
+    setGameClockTime({ timer: 0, action: m.ACTIONS.TIME.GAMECLOCK.SET });
   }
 
   /** Runs every 100 ms while the timeout clock runs (rules: c.timeoutClockTick). */
@@ -875,6 +899,7 @@ export function Controller() {
 
     timeoutClockIntervall = clearInterval(timeoutClockIntervall);
     setTimeoutClockTime({ timer: 0, action: m.ACTIONS.TIME.TIMEOUT.SET });
+    cancelPauseStart();
     setGameClockIntervall(clearInterval(gameClockIntervall));
     setGameClockTime({ timer: gameSettings().pregameClock, action: m.ACTIONS.TIME.GAMECLOCK.SET });
     setIsCurrentlyPause(true);
@@ -1063,20 +1088,12 @@ export function Controller() {
 
   function keypressListener() {
     document.addEventListener('keydown', (event) => {
-      if (event.target.tagName === 'INPUT') {
+      if (!m.isGameClockShortcut(event.key, event.target, !!document.querySelector('dialog[open]'))) {
         return;
       }
-      var key = event.key;
-      switch (key) {
-        case ' ':
-          event.preventDefault();
-          event.stopPropagation();
-          startStopGameClock();
-          break;
-
-        default:
-          break;
-      }
+      event.preventDefault();
+      event.stopPropagation();
+      startStopGameClock();
     });
   }
 
@@ -1309,7 +1326,7 @@ export function Controller() {
             href="#"
             id="menu-reset"
             onClick={() => {
-              if (gameClockIntervall) {
+              if (isGameClockBusy()) {
                 openAlertDialog('UHR MUSS ERST ANGEHALTEN WERDEN', '');
               } else {
                 openConfirmDialog('ANZEIGE WIRKLICH RESETTEN?', reset, DANGER_DIALOG_STYLE);
