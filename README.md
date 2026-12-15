@@ -28,7 +28,8 @@ auf einem Laptop am Kampfgericht: Ein kleiner Node-Server stellt im Browser drei
 - Spielstand wird laufend gespeichert: nach einem Neustart am selben Tag geht es nahtlos weiter
 - keine Internetverbindung nötig, keine Installation auf dem Spiel-Laptop (portable Version für Windows und Linux)
 
-Die Oberfläche ist auf Deutsch. **Die Bedienung ist in der [Anleitung](docs/Anleitung.md) beschrieben.**
+Die Oberfläche ist auf Deutsch. **Die Bedienung ist in der [Anleitung](docs/Anleitung.md) beschrieben**, auch als
+[Webseite](https://lukasberberich.github.io/freethrow-basketball-scoreboard/doc/).
 
 ## Installation
 
@@ -139,7 +140,9 @@ vertrauenswürdige Geräte freigeben.
 - **Server**: Node.js ohne Framework, [`ws`](https://github.com/websockets/ws) für WebSockets, `node:sqlite` zum
   Speichern. Keine nativen Abhängigkeiten, damit die portable Version als einzelne Datei funktioniert.
 - **Client**: [SolidJS](https://www.solidjs.com) mit Vite, reines JavaScript. Die Anleitung (`docs/Anleitung.md`) wird
-  beim Build mit [marked](https://marked.js.org) zu HTML und ist unter `/doc` Teil des Clients.
+  beim Build mit [marked](https://marked.js.org) zu HTML und ist unter `/doc` Teil des Clients. Dieselbe Seite baut
+  `npm run build:pages` (`scripts/build-manual-page.mjs`) für GitHub Pages; der Workflow `pages.yml` veröffentlicht sie
+  bei jeder Änderung auf `main`.
 - **Kommunikation**: Alle Oberflächen sind per WebSocket mit dem Server verbunden. Der Controller enthält die Spiellogik
   (Uhren, Perioden, Buzzer) und schickt jede Änderung an den Server, der sie speichert und an Anzeige und Stream
   weitergibt.
@@ -148,14 +151,14 @@ vertrauenswürdige Geräte freigeben.
 
 ### Projektstruktur
 
-| Pfad          | Inhalt                                                             |
-| ------------- | ------------------------------------------------------------------ |
-| `app/server/` | Node-Server                                                        |
-| `app/client/` | SolidJS-Client (Controller, Anzeige, Stream), Sounds und Schriften |
-| `app/shared/` | Code für Server und Client (Namen der WebSocket-Actions)           |
-| `docs/`       | [Anleitung](docs/Anleitung.md), Screenshots                        |
-| `scripts/`    | Bau der portablen Version, Erzeugen des Buzzer-Sounds              |
-| `data/`       | Laufzeitdaten (nicht im Repo)                                      |
+| Pfad          | Inhalt                                                              |
+| ------------- | ------------------------------------------------------------------- |
+| `app/server/` | Node-Server                                                         |
+| `app/client/` | SolidJS-Client (Controller, Anzeige, Stream), Sounds und Schriften  |
+| `app/shared/` | Code für Server und Client (Namen der WebSocket-Actions)            |
+| `docs/`       | [Anleitung](docs/Anleitung.md), Screenshots                         |
+| `scripts/`    | Bau der portablen Version und der Anleitungs-Webseite, Buzzer-Sound |
+| `data/`       | Laufzeitdaten (nicht im Repo)                                       |
 
 ### Entwicklung
 

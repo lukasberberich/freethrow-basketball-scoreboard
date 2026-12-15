@@ -16,6 +16,17 @@ export function isRelativePath(href) {
 }
 
 /**
+ * The `linkBase` for `renderMarkdown()`: the file's URL on GitHub, so its relative links point to the repository.
+ * @param {string} repoDir repository root
+ * @param {string} file absolute path of the Markdown file
+ * @returns {string}
+ */
+export function getLinkBase(repoDir, file) {
+  const relativeFile = path.relative(repoDir, file).split(path.sep).join('/');
+  return new URL(relativeFile, REPO_FILE_URL).href;
+}
+
+/**
  * Renders Markdown to HTML. Heading ids follow GitHub's rules (`github-slugger`), so a table of contents written for
  * GitHub works unchanged. Relative image paths are replaced by placeholders (`__MD_IMAGE_<n>__`) and returned in
  * `images`, so the caller can turn them into asset imports. Relative links are resolved against `linkBase` (a URL).
@@ -70,8 +81,7 @@ export function markdownHtml({ repoDir }) {
         return null;
       }
       this.addWatchFile(file);
-      const relativeFile = path.relative(repoDir, file).split(path.sep).join('/');
-      const linkBase = new URL(relativeFile, REPO_FILE_URL).href;
+      const linkBase = getLinkBase(repoDir, file);
       return toHtmlModule(renderMarkdown(readFileSync(file, 'utf8'), { linkBase }));
     },
   };

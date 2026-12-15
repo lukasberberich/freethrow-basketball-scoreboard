@@ -25,17 +25,17 @@ case for dialogs and alerts).
 Everything the program itself needs lives in [app/](app/); everything around it (docs, packaging, CI, editor config)
 stays outside.
 
-| Path                       | Contents                                                                                               |
-| -------------------------- | ------------------------------------------------------------------------------------------------------ |
-| [app/](app/)               | The program: one npm package (`package.json`, `vite.config.js`, `jsconfig.json`) for server and client |
-| [app/server/](app/server/) | Node server (`main.js`, `paths.js`, `security.js`, `uploads.js`)                                       |
-| [app/shared/](app/shared/) | Code used by server and client: `actions.js` (WebSocket action names), `soundboard.js`, `filenames.js` |
-| [app/client/](app/client/) | Vite root: `index.html`, `src/`, `public/` (bundled assets: buzzers, fonts, icons, favicon)            |
-| `app/dist/`                | Built client (git-ignored, emptied by every `vite build`)                                              |
-| `data/`                    | Runtime data, git-ignored: `db/`, `uploads/`, `config.json`                                            |
-| [docs/](docs/)             | `Anleitung.md` (manual), `img/` (screenshots, logo)                                                    |
-| [scripts/](scripts/)       | `package.js` (portable build), `generate-buzzer.mjs` (buzzer MP3), `release-notes.sh`                  |
-| `build/`, `release/`       | Packaging output (git-ignored)                                                                         |
+| Path                       | Contents                                                                                                         |
+| -------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| [app/](app/)               | The program: one npm package (`package.json`, `vite.config.js`, `jsconfig.json`) for server and client           |
+| [app/server/](app/server/) | Node server (`main.js`, `paths.js`, `security.js`, `uploads.js`)                                                 |
+| [app/shared/](app/shared/) | Code used by server and client: `actions.js` (WebSocket action names), `soundboard.js`, `filenames.js`           |
+| [app/client/](app/client/) | Vite root: `index.html`, `src/`, `public/` (bundled assets: buzzers, fonts, icons, favicon)                      |
+| `app/dist/`                | Built client (git-ignored, emptied by every `vite build`)                                                        |
+| `data/`                    | Runtime data, git-ignored: `db/`, `uploads/`, `config.json`                                                      |
+| [docs/](docs/)             | `Anleitung.md` (manual), `img/` (screenshots, logo)                                                              |
+| [scripts/](scripts/)       | `package.js` (portable build), `build-manual-page.mjs` (GitHub Pages), `generate-buzzer.mjs`, `release-notes.sh` |
+| `build/`, `release/`       | Packaging output (git-ignored)                                                                                   |
 
 The root `package.json` only holds tooling (esbuild, the `node` binary for packaging) and scripts that delegate to
 `app/`.
@@ -379,6 +379,18 @@ plugin `markdownHtml()` in [app/markdown.js](app/markdown.js) (tested in `markdo
 - `docs/` is outside the Vite root: the dev server allows it via `server.fs.allow` in
   [app/vite.config.js](app/vite.config.js).
 - The controller menu opens `/doc` in a new tab (`target="_blank"`): leaving the controller would stop its clocks.
+- **GitHub Pages**: the same page is published at
+  `https://lukasberberich.github.io/freethrow-basketball-scoreboard/doc/` (like the app's `/doc`, `MANUAL_PAGE_DIR`);
+  the site root only forwards there (`buildRedirectPage()`).
+  [scripts/build-manual-page.mjs](scripts/build-manual-page.mjs) (`npm run build:pages`, needs `app/` installed) writes
+  `build/pages/index.html` (the redirect) and `build/pages/doc/`: `index.html` (same markup as `Manual.jsx`; CSS =
+  `:root` palette of main.css + Roboto + manual.css, inline), the images under their paths relative to `docs/` (none may
+  lie outside `docs/`), the Roboto font with its license and the favicon. Everything the page loads sits in `doc/`, so
+  its URLs are plain relative paths (no `<base>`, which would break the `#anchor` links). The pure parts are in
+  [app/manualPage.js](app/manualPage.js) (tested in `manualPage.test.js`).
+  [.github/workflows/pages.yml](.github/workflows/pages.yml) runs the tests, builds and deploys it on every push to
+  `main` that touches the manual, its styles or the build (and manually via `workflow_dispatch`); the repo's Pages
+  source must be "GitHub Actions". When the manual's styling needs more of main.css, extend `buildPageCss()`.
 
 ## Known gotchas
 

@@ -1,0 +1,64 @@
+# Publishes the manual (docs/Anleitung.md) on GitHub Pages, built by scripts/build-manual-page.mjs.
+# Needs Settings → Pages → Source: "GitHub Actions".
+name: Manual (GitHub Pages)
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - docs/**
+      - app/markdown.js
+      - app/manualPage.js
+      - app/client/src/main.css
+      - app/client/src/manual/manual.css
+      - scripts/build-manual-page.mjs
+      - .github/workflows/pages.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# one deployment at a time; a running one is finished, not cancelled
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci --prefix app
+
+      # incl. the manual checks (every table of contents link has its heading, every image exists)
+      - name: Run tests
+        run: npm test --prefix app
+
+      - name: Build manual page
+        run: node scripts/build-manual-page.mjs
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: build/pages
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

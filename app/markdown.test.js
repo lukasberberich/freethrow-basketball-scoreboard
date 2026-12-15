@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { REPO_FILE_URL, isRelativePath, renderMarkdown, toHtmlModule } from './markdown.js';
+import { REPO_FILE_URL, getLinkBase, isRelativePath, renderMarkdown, toHtmlModule } from './markdown.js';
 
 const linkBase = `${REPO_FILE_URL}docs/Anleitung.md`;
 
@@ -17,6 +17,12 @@ describe('isRelativePath', () => {
     expect(isRelativePath('mailto:a@b.de')).toBe(false);
     expect(isRelativePath('/controller')).toBe(false);
     expect(isRelativePath('#installation')).toBe(false);
+  });
+});
+
+describe('getLinkBase', () => {
+  it('gives the file URL on GitHub', () => {
+    expect(getLinkBase('/repo', '/repo/docs/Anleitung.md')).toBe(linkBase);
   });
 });
 
