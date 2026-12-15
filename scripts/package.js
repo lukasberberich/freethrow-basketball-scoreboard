@@ -19,6 +19,8 @@ const fs = require('fs');
 const path = require('path');
 const https = require('https');
 const { execFileSync } = require('child_process');
+// ESM module of app/ (require of ESM works without a flag since Node 22.12)
+const { getReleaseVersion } = require('../app/version.js');
 
 const root = path.join(__dirname, '..');
 const buildDir = path.join(root, 'build');
@@ -256,7 +258,7 @@ function brandWindowsBinary(nodeBinary) {
   }
 
   const { version, author } = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
-  const productVersion = getReleaseVersion(version);
+  const productVersion = getReleaseVersion(process.env, version);
   const [major = 0, minor = 0, patch = 0] = productVersion.split(/[.-]/).map((part) => parseInt(part, 10) || 0);
   for (const info of ResEdit.Resource.VersionInfo.fromEntries(res.entries)) {
     for (const language of info.getAllLanguagesForStringValues()) {
@@ -280,14 +282,6 @@ function brandWindowsBinary(nodeBinary) {
   const file = path.join(buildDir, 'scoreboard-base-win-x64.exe');
   fs.writeFileSync(file, Buffer.from(exe.generate()));
   return file;
-}
-
-/** Version of the release: the pushed tag (v1.2.0 -> 1.2.0) in GitHub Actions, otherwise package.json's. */
-function getReleaseVersion(packageVersion) {
-  if (process.env.GITHUB_REF_TYPE === 'tag' && process.env.GITHUB_REF_NAME) {
-    return process.env.GITHUB_REF_NAME.replace(/^v/, '');
-  }
-  return packageVersion;
 }
 
 main().catch((error) => {

@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { REPO_FILE_URL, getLinkBase, isRelativePath, renderMarkdown, toHtmlModule } from './markdown.js';
+import { REPO_FILE_URL, getLinkBase, insertVersion, isRelativePath, renderMarkdown, toHtmlModule } from './markdown.js';
 
 const linkBase = `${REPO_FILE_URL}docs/Anleitung.md`;
 
@@ -51,6 +51,23 @@ describe('renderMarkdown', () => {
     expect(html).toContain(`href="${REPO_FILE_URL}README.md"`);
     expect(html).toContain('href="#start"');
     expect(html).toContain('href="https://example.org"');
+  });
+});
+
+describe('insertVersion', () => {
+  it('puts the version below the first h1', () => {
+    const html = '<h1 id="a">Anleitung</h1>\n<p>Text</p>\n<h1 id="b">B</h1>\n';
+    expect(insertVersion(html, '1.2.0')).toBe(
+      '<h1 id="a">Anleitung</h1>\n<p class="manual-version">Version 1.2.0</p>\n<p>Text</p>\n<h1 id="b">B</h1>\n',
+    );
+  });
+
+  it('puts the version at the top without an h1', () => {
+    expect(insertVersion('<p>Text</p>', '1.2.0')).toBe('<p class="manual-version">Version 1.2.0</p>\n<p>Text</p>');
+  });
+
+  it('escapes the version', () => {
+    expect(insertVersion('', '<1>')).toContain('Version &lt;1&gt;');
   });
 });
 

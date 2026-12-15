@@ -9,12 +9,14 @@
  *       fonts/Roboto/     font and its license
  *       favicon.ico
  *
- * Usage: node scripts/build-manual-page.mjs     (needs `npm install --prefix app` for marked)
- * Deployed by .github/workflows/pages.yml.
+ * Usage: node scripts/build-manual-page.mjs [--version <tag or version>]     (needs `npm install --prefix app`)
+ * The version is shown below the title; without --version it is the root package.json's (in GitHub Actions on a tag:
+ * the tag's). Deployed by .github/workflows/pages.yml with the latest v* tag.
  */
 import { copyFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { getLinkBase, renderMarkdown } from '../app/markdown.js';
+import { parseArgs } from 'node:util';
+import { getLinkBase, insertVersion, renderMarkdown } from '../app/markdown.js';
 import {
   MANUAL_PAGE_DIR,
   PAGE_FONT_PATH,
@@ -24,6 +26,7 @@ import {
   getPageImagePath,
   insertImagePaths,
 } from '../app/manualPage.js';
+import { getReleaseVersion, tagToVersion } from '../app/version.js';
 
 const root = path.join(import.meta.dirname, '..');
 const docsDir = path.join(root, 'docs');
@@ -32,6 +35,10 @@ const publicDir = path.join(root, 'app', 'client', 'public');
 const srcDir = path.join(root, 'app', 'client', 'src');
 const outDir = path.join(root, 'build', 'pages');
 const manualDir = path.join(outDir, MANUAL_PAGE_DIR);
+
+const { values: args } = parseArgs({ options: { version: { type: 'string' } } });
+const packageVersion = JSON.parse(readFileSync(path.join(root, 'package.json'), 'utf8')).version;
+const version = args.version ? tagToVersion(args.version) : getReleaseVersion(process.env, packageVersion);
 
 /** Copies a file and creates its folder. */
 function copy(from, to) {
@@ -52,7 +59,8 @@ const css = buildPageCss({
   mainCss: readFileSync(path.join(srcDir, 'main.css'), 'utf8'),
   manualCss: readFileSync(path.join(srcDir, 'manual', 'manual.css'), 'utf8'),
 });
-const page = buildManualPage({ title: 'Anleitung FreeThrow Scoreboard', css, body: insertImagePaths(rendered) });
+const body = insertVersion(insertImagePaths(rendered), version);
+const page = buildManualPage({ title: 'Anleitung FreeThrow Scoreboard', css, body });
 writeFileSync(path.join(manualDir, 'index.html'), page);
 writeFileSync(path.join(outDir, 'index.html'), buildRedirectPage(`${MANUAL_PAGE_DIR}/`));
 
@@ -62,4 +70,4 @@ copy(path.join(publicDir, fontDir, 'LICENSE.txt'), path.join(manualDir, fontDir,
 copy(path.join(publicDir, 'favicon.ico'), path.join(manualDir, 'favicon.ico'));
 
 const manualPath = path.relative(root, path.join(manualDir, 'index.html'));
-console.log(`Anleitung gebaut: ${manualPath} (${rendered.images.length} Bilder), index.html leitet weiter`);
+console.log(`Anleitung ${version} gebaut: ${manualPath} (${rendered.images.length} Bilder), index.html leitet weiter`);

@@ -51,6 +51,23 @@ export function renderMarkdown(markdown, { linkBase }) {
 }
 
 /**
+ * Puts the scoreboard's version below the manual's title (the first `<h1>`), or at the top without one.
+ * @param {string} html
+ * @param {string} version e.g. `1.2.0`
+ * @returns {string}
+ */
+export function insertVersion(html, version) {
+  const escaped = version.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const line = `<p class="manual-version">Version ${escaped}</p>\n`;
+  const end = html.indexOf('</h1>');
+  if (end === -1) {
+    return line + html;
+  }
+  const at = end + '</h1>'.length;
+  return `${html.slice(0, at)}\n${line}${html.slice(at).replace(/^\n/, '')}`;
+}
+
+/**
  * Builds the ES module for the rendered HTML: every image becomes an import (Vite copies it into the build with a
  * hashed name) and its URL is put into the HTML string.
  * @param {{ html: string, images: string[] }} rendered
@@ -69,9 +86,10 @@ export function toHtmlModule({ html, images }) {
 
 /**
  * Vite plugin: `import html from './file.md?html'` imports the Markdown file as rendered HTML.
- * @param {{ repoDir: string }} options repoDir = repository root, for links to other files of the repository
+ * @param {{ repoDir: string, version?: string }} options repoDir = repository root, for links to other files of the
+ *   repository; version = shown below the title (`insertVersion`), none without it
  */
-export function markdownHtml({ repoDir }) {
+export function markdownHtml({ repoDir, version }) {
   return {
     name: 'markdown-html',
     enforce: 'pre',
@@ -82,7 +100,8 @@ export function markdownHtml({ repoDir }) {
       }
       this.addWatchFile(file);
       const linkBase = getLinkBase(repoDir, file);
-      return toHtmlModule(renderMarkdown(readFileSync(file, 'utf8'), { linkBase }));
+      const rendered = renderMarkdown(readFileSync(file, 'utf8'), { linkBase });
+      return toHtmlModule(version ? { ...rendered, html: insertVersion(rendered.html, version) } : rendered);
     },
   };
 }

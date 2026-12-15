@@ -1,18 +1,12 @@
-# Publishes the manual (docs/Anleitung.md) on GitHub Pages, built by scripts/build-manual-page.mjs.
+# Publishes the manual of the latest version tag on GitHub Pages (…/doc/), built by scripts/build-manual-page.mjs.
+# - Push a v* tag: publishes the manual of the highest v* tag (an older tag pushed later does not replace it).
+# - "Run workflow" in the Actions tab: the same, with the build tooling of the chosen branch (e.g. after a styling fix).
 # Needs Settings → Pages → Source: "GitHub Actions".
 name: Manual (GitHub Pages)
 
 on:
   push:
-    branches: [main]
-    paths:
-      - docs/**
-      - app/markdown.js
-      - app/manualPage.js
-      - app/client/src/main.css
-      - app/client/src/manual/manual.css
-      - scripts/build-manual-page.mjs
-      - .github/workflows/pages.yml
+    tags: ['v*']
   workflow_dispatch:
 
 permissions:
@@ -30,6 +24,28 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # all tags, to find the latest one
+
+      # highest version, not the newest tag; versionsort.suffix sorts v1.2.0-beta before v1.2.0
+      - name: Find latest version tag
+        id: tag
+        run: |
+          tag=$(git -c versionsort.suffix=- tag --list 'v*' --sort=-v:refname | head -n 1)
+          if [ -z "$tag" ]; then
+            echo "Kein v*-Tag gefunden" >&2
+            exit 1
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "Anleitung von $tag"
+
+      # only the manual (text and screenshots) comes from the tag; tooling and styles from the checked out ref
+      - name: Use the manual of the latest tag
+        env:
+          TAG: ${{ steps.tag.outputs.tag }}
+        run: |
+          rm -rf docs
+          git checkout "$TAG" -- docs
 
       - uses: actions/setup-node@v4
         with:
@@ -40,12 +56,14 @@ jobs:
       - name: Install dependencies
         run: npm ci --prefix app
 
-      # incl. the manual checks (every table of contents link has its heading, every image exists)
+      # incl. the manual checks on the tag's manual (every table of contents link has its heading, every image exists)
       - name: Run tests
         run: npm test --prefix app
 
       - name: Build manual page
-        run: node scripts/build-manual-page.mjs
+        env:
+          TAG: ${{ steps.tag.outputs.tag }}
+        run: node scripts/build-manual-page.mjs --version "$TAG"
 
       - uses: actions/configure-pages@v5
 

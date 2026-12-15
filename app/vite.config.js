@@ -1,11 +1,16 @@
+import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vite';
 import solidPlugin from 'vite-plugin-solid';
 import { markdownHtml } from './markdown.js';
+import { getReleaseVersion } from './version.js';
 // import devtools from 'solid-devtools/vite';
 
 const appDir = fileURLToPath(new URL('.', import.meta.url));
 const repoDir = fileURLToPath(new URL('..', import.meta.url));
+// shown in the manual (/doc); the same version as the packaged executable (scripts/package.js)
+const rootPackage = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
+const version = getReleaseVersion(process.env, rootPackage.version);
 
 export default defineConfig({
   // the client (index.html, src/, public/) lives in client/, the server in server/
@@ -18,7 +23,7 @@ export default defineConfig({
     // devtools(),
     solidPlugin(),
     // `import html from '.../file.md?html'`: the manual (docs/Anleitung.md) as HTML, rendered at build time
-    markdownHtml({ repoDir }),
+    markdownHtml({ repoDir, version }),
   ],
   server: {
     port: 4200,

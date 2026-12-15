@@ -379,18 +379,26 @@ plugin `markdownHtml()` in [app/markdown.js](app/markdown.js) (tested in `markdo
 - `docs/` is outside the Vite root: the dev server allows it via `server.fs.allow` in
   [app/vite.config.js](app/vite.config.js).
 - The controller menu opens `/doc` in a new tab (`target="_blank"`): leaving the controller would stop its clocks.
-- **GitHub Pages**: the same page is published at
+- **Version**: `insertVersion()` puts "Version X.Y.Z" below the manual's title (`.manual-version`). The version comes
+  from `getReleaseVersion()` in [app/version.js](app/version.js) (tested in `version.test.js`): the pushed tag in GitHub
+  Actions, otherwise the root `package.json`'s. [scripts/package.js](scripts/package.js) uses the same function for the
+  Windows version info, so `/doc` and the executable always agree.
+- **GitHub Pages**: the manual of the **latest version tag** is published at
   `https://lukasberberich.github.io/freethrow-basketball-scoreboard/doc/` (like the app's `/doc`, `MANUAL_PAGE_DIR`);
   the site root only forwards there (`buildRedirectPage()`).
-  [scripts/build-manual-page.mjs](scripts/build-manual-page.mjs) (`npm run build:pages`, needs `app/` installed) writes
-  `build/pages/index.html` (the redirect) and `build/pages/doc/`: `index.html` (same markup as `Manual.jsx`; CSS =
-  `:root` palette of main.css + Roboto + manual.css, inline), the images under their paths relative to `docs/` (none may
-  lie outside `docs/`), the Roboto font with its license and the favicon. Everything the page loads sits in `doc/`, so
-  its URLs are plain relative paths (no `<base>`, which would break the `#anchor` links). The pure parts are in
-  [app/manualPage.js](app/manualPage.js) (tested in `manualPage.test.js`).
-  [.github/workflows/pages.yml](.github/workflows/pages.yml) runs the tests, builds and deploys it on every push to
-  `main` that touches the manual, its styles or the build (and manually via `workflow_dispatch`); the repo's Pages
-  source must be "GitHub Actions". When the manual's styling needs more of main.css, extend `buildPageCss()`.
+  [scripts/build-manual-page.mjs](scripts/build-manual-page.mjs) (`npm run build:pages [-- --version <tag>]`, needs
+  `app/` installed) writes `build/pages/index.html` (the redirect) and `build/pages/doc/`: `index.html` (same markup as
+  `Manual.jsx`; CSS = `:root` palette of main.css + Roboto + manual.css, inline), the images under their paths relative
+  to `docs/` (none may lie outside `docs/`), the Roboto font with its license and the favicon. Everything the page loads
+  sits in `doc/`, so its URLs are plain relative paths (no `<base>`, which would break the `#anchor` links). The pure
+  parts are in [app/manualPage.js](app/manualPage.js) (tested in `manualPage.test.js`).
+  [.github/workflows/pages.yml](.github/workflows/pages.yml) runs on every pushed `v*` tag and manually
+  (`workflow_dispatch`): it finds the highest `v*` tag (version sort, not the newest), replaces `docs/` with the tag's,
+  runs the tests (so the manual checks run on the tag's manual), builds with `--version <tag>` and deploys. Tooling and
+  styles come from the checked-out ref, so a manual run on `main` republishes the tag's manual with current styling.
+  Changes to `docs/` on `main` go online only with the next tag. Repo settings: Pages source "GitHub Actions", and the
+  `github-pages` environment must allow `v*` tags to deploy. When the manual's styling needs more of main.css, extend
+  `buildPageCss()`.
 
 ## Known gotchas
 

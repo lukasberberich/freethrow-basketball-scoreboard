@@ -18,6 +18,11 @@
   overflow-wrap: break-word;
 }
 
+.manual .manual-version {
+  margin-top: -0.3em;
+  opacity: 0.7;
+}
+
 .manual h1,
 .manual h2 {
   padding-bottom: 0.3em;

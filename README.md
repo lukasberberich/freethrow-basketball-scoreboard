@@ -141,8 +141,8 @@ vertrauenswürdige Geräte freigeben.
   Speichern. Keine nativen Abhängigkeiten, damit die portable Version als einzelne Datei funktioniert.
 - **Client**: [SolidJS](https://www.solidjs.com) mit Vite, reines JavaScript. Die Anleitung (`docs/Anleitung.md`) wird
   beim Build mit [marked](https://marked.js.org) zu HTML und ist unter `/doc` Teil des Clients. Dieselbe Seite baut
-  `npm run build:pages` (`scripts/build-manual-page.mjs`) für GitHub Pages; der Workflow `pages.yml` veröffentlicht sie
-  bei jeder Änderung auf `main`.
+  `npm run build:pages` (`scripts/build-manual-page.mjs`) für GitHub Pages; der Workflow `pages.yml` veröffentlicht dort
+  immer die Anleitung des neuesten Versions-Tags.
 - **Kommunikation**: Alle Oberflächen sind per WebSocket mit dem Server verbunden. Der Controller enthält die Spiellogik
   (Uhren, Perioden, Buzzer) und schickt jede Änderung an den Server, der sie speichert und an Anzeige und Stream
   weitergibt.
