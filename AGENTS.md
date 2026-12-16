@@ -96,10 +96,22 @@ The root `package.json` only holds tooling (esbuild, the `node` binary for packa
   - a JavaScript error on any page fails the test (`weberror`).
   - `playedSounds(page)` lists the file names the page started with `play()` (buzzers only play on the controller);
     Chromium runs with `--autoplay-policy=no-user-gesture-required`.
-  - Clocks: use Playwright's `page.clock` instead of waiting. Install it on every page of the test with the same time,
-    since the displays compute the running clock from the message time (`getNewTimerToStart`).
-  - Selectors: the existing ids (`#home`, `#away`, `#period`, `#game-clock`, ...) and German button texts; add a
-    `data-testid` only where neither works.
+  - Helpers in [e2e/helpers.js](app/e2e/helpers.js): `open(page, route)` / `reload(page)` wait until the page's
+    WebSocket has answered every `READ.*` of `init()` (a late answer would otherwise overwrite what the test just did,
+    e.g. the selected period), so use them instead of `page.goto` / `page.reload` on controller, view and stream.
+    `selectPeriod`, `setGameClock`, `clickMenu` (the ⋮ menu opens on hover), `expectAlert`;
+    `syncDisplay(controller, view)` adds a foul and waits for it on the view, so everything sent before has arrived
+    (needed before asserting that something did _not_ change there).
+  - Clocks: `pauseClock(page, time)` before `open` installs Playwright's fake clock and pauses it, so `Date`, timeouts
+    and the clock intervals only move with `page.clock.runFor(ms)` (deterministic, e.g. the 3 s before a pause). It
+    stays across reloads. Give every page of a test the same time, since the displays compute the running clock from the
+    message time (`getNewTimerToStart`). Tests that depend on the local time set `test.use({ timezoneId })`.
+  - Selectors: the existing ids (`#home`, `#away`, `#period`, `#game-clock`, ...), classes and German button texts; add
+    a `data-testid` only where neither works. `NonFocusableButton` does not pass on an `id` (the start/stop button is
+    `#game-clock .time-button`). Under a minute the game clock shows `SS.t` (`00.0`), not `MM:SS.t`.
+  - [e2e/bugfixes.spec.js](app/e2e/bugfixes.spec.js) covers the bugs of 3b016d5 that only show in the browser. Each test
+    was checked to fail with its fix reverted; do the same for a new regression test (revert, `vite build`,
+    `E2E_SKIP_BUILD=1 npx playwright test -g <name>`).
 
 ## Running
 
