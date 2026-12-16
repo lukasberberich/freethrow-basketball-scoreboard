@@ -142,3 +142,29 @@ test('Live-Vorschau der Anzeige lässt sich abschalten', async ({ page }) => {
   await reload(page);
   await expect(page.locator('#preview')).toHaveCount(0);
 });
+
+test('im PREGAME ist der Sponsoren-Knopf gesperrt, zurück ins PREGAME stoppt die Sponsoren', async ({ context }) => {
+  const controller = await context.newPage();
+  const view = await context.newPage();
+  await open(controller, '/controller');
+  await open(view, '/view');
+  await uploadSponsors(controller, [sponsorImage('alpha', 'red')]);
+  await sponsorDialog(controller).getByRole('button', { name: 'Übernehmen' }).click();
+
+  // PREGAME: the display shows the sponsors on its own
+  await expect(sponsorToggle(controller)).toHaveText('⏵');
+  await expect(sponsorToggle(controller)).toBeDisabled();
+
+  await selectPeriod(controller, 'Q 1');
+  await expect(sponsorToggle(controller)).toBeEnabled();
+  await sponsorToggle(controller).click();
+  await expect(view.locator('#home')).toHaveClass(/\brs-4\b/);
+
+  // back to PREGAME while they play: stopped, so they do not show up again once the game starts
+  await selectPeriod(controller, 'PREGAME');
+  await expect(sponsorToggle(controller)).toHaveText('⏵');
+  await expect(sponsorToggle(controller)).toBeDisabled();
+  await selectPeriod(controller, 'Q 1');
+  await expect(sponsorToggle(controller)).not.toHaveClass(/\bplaying\b/);
+  await expect(view.locator('#home')).toHaveClass(/\brs-12\b/);
+});

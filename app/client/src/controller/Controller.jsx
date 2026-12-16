@@ -355,6 +355,20 @@ export function Controller() {
     for (const [signal, action, toWire = (v) => v] of synced) {
       createEffect(on(signal, (v) => sendValue(action, toWire(v)), { defer: true }));
     }
+
+    // back to PREGAME (period dialog, RESET GAME): the display ignores the sponsor button there, so stop it; otherwise
+    // the carousel would show up again once the game starts
+    createEffect(
+      on(
+        period,
+        (p) => {
+          if (p === 0 && sponsorsPlaying()) {
+            stopSponsors();
+          }
+        },
+        { defer: true },
+      ),
+    );
   }
 
   /**
@@ -687,6 +701,10 @@ export function Controller() {
   }
 
   function playSponsors() {
+    // PREGAME: the display shows the sponsor of the day or all sponsors on its own (the button is disabled)
+    if (period() === 0) {
+      return;
+    }
     if (gameClockIntervall && !isCurrentlyPause()) {
       openAlertDialog('ACHTUNG', 'Sponsoren können nur während Pausen oder bei stehender Uhr abgespielt werden!');
       return;
@@ -1195,7 +1213,14 @@ export function Controller() {
           <span class="center tile-label">SPONSOREN</span>
           <NonFocusableButton
             class={'sponsors-toggle fs-2' + (sponsorsPlaying() ? ' playing' : '')}
-            title={sponsorsPlaying() ? 'SPONSOREN STOPPEN' : 'SPONSOREN ABSPIELEN'}
+            disabled={period() === 0}
+            title={
+              period() === 0
+                ? 'IM PREGAME ZEIGT DIE ANZEIGE DEN SPONSOR OF THE DAY ODER ALLE SPONSOREN VON SELBST'
+                : sponsorsPlaying()
+                  ? 'SPONSOREN STOPPEN'
+                  : 'SPONSOREN ABSPIELEN'
+            }
             onClick={() => toggleSponsors()}
             label={sponsorsPlaying() ? '\u23F9' : '\u23F5'}
           />
@@ -1442,6 +1467,14 @@ export function Controller() {
 
 #main button:not(.btn):active {
   background: var(--neutral-active);
+}
+
+/* the sponsor button is disabled in PREGAME (the display shows the sponsors on its own) */
+#sponsors button:disabled,
+#sponsors button:disabled:hover {
+  opacity: 0.4;
+  background: var(--neutral);
+  cursor: default;
 }
 
 /* green while playing (click again to stop): soundboard buttons, the sponsor button */

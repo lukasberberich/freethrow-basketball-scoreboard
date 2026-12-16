@@ -348,11 +348,12 @@ answers with an existing write action). When you add or rename an action, change
   (config.json), edited in [ControllerSettingsDialog.jsx](app/client/src/components/ControllerSettingsDialog.jsx) (menu
   `CONTROLLER-EINSTELLUNGEN`, also holds `CONFIG.CONTROLLER_SWAPPED` and `CONFIG.CONTROLLER_PREVIEW`). Borders use
   `var(--line-color)`. Nothing is kept in `localStorage`.
-- Lower area of the controller: `#sponsors` (one start/stop button for the sponsors, green while playing, and the
-  sponsor of the day), `#preview` (live picture of `/view` in an iframe, 16:9, `pointer-events: none`, a click on the
-  link around it opens `/view` in a new tab; only with `CONFIG.CONTROLLER_PREVIEW`, which the signal treats as off until
-  it was read; switched off, its place stays empty) and `#soundboard`. Sponsors are uploaded, searched, deleted (with
-  confirm) and chosen as sponsor of the day only in
+- Lower area of the controller: `#sponsors` (one start/stop button for the sponsors, green while playing, disabled in
+  PREGAME because the View shows the sponsor of the day or all sponsors there on its own and ignores `sponsorsPlaying`;
+  going back to PREGAME stops them; and the sponsor of the day), `#preview` (live picture of `/view` in an iframe, 16:9,
+  `pointer-events: none`, a click on the link around it opens `/view` in a new tab; only with
+  `CONFIG.CONTROLLER_PREVIEW`, which the signal treats as off until it was read; switched off, its place stays empty)
+  and `#soundboard`. Sponsors are uploaded, searched, deleted (with confirm) and chosen as sponsor of the day only in
   [SponsorSettingsDialog.jsx](app/client/src/components/SponsorSettingsDialog.jsx) (menu `SPONSOREN-EINSTELLUNGEN`):
   uploads and deletes happen right away, the sponsor of the day only with "Übernehmen".
 - Dialogs are separate components in [app/client/src/components/](app/client/src/components/) (`*Dialog.jsx`). All of

@@ -250,7 +250,9 @@ Unten links im Controller:
 - Play-/Stopp-Knopf: Ein Klick auf den Knopf mit dem Play-Symbol lässt die Sponsoren auf der Anzeige animiert
   nacheinander durchlaufen. Dies kann nur während Pausen, Timeouts oder bei stehender Uhr aktiviert werden. Solange die
   Sponsoren laufen, ist der Knopf grün und zeigt das Stopp-Symbol; ein weiterer Klick stoppt sie. Es laufen immer alle
-  hochgeladenen Sponsoren.
+  hochgeladenen Sponsoren. Im PREGAME ist der Knopf ausgegraut: Dort zeigt die Anzeige von selbst den Sponsor of the Day
+  oder, ohne ihn, alle Sponsoren (siehe [Pregame](#pregame)). Wird die Periode auf PREGAME zurückgestellt, während
+  Sponsoren laufen, werden sie gestoppt.
 - SPONSOR OF THE DAY: zeigt das Logo des gewählten Sponsor of the Day, oder "KEINER". Er wird auf der Anzeige im unteren
   Bereich während des Spiels dauerhaft dargestellt und zudem während des PREGAME Countdowns. Ist kein Sponsor of the Day
   ausgewählt, laufen während des PREGAME Countdowns alle Sponsoren nacheinander.
