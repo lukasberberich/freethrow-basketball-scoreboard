@@ -171,7 +171,7 @@ server in `app/`) and the compound `Launch Node + Front`, which starts both.
 tag creates a GitHub Release with `scoreboard-win-x64.zip` and `scoreboard-linux-x64.tar.gz`; a manual run
 (`workflow_dispatch`) only uploads them as a workflow artifact (30 days). The release notes come from
 [scripts/release-notes.sh](scripts/release-notes.sh): the annotated tag's message (signature stripped), then
-`## Änderungen im Detail` with the commit subjects since the previous `v*` tag (checkout uses `fetch-depth: 0`, and the
+`## Changes in Detail` with the commit subjects since the previous `v*` tag (checkout uses `fetch-depth: 0`, and the
 tag is fetched again so it stays annotated). Tag with `git tag -a vX.Y.Z --cleanup=verbatim -F notes.md`: without
 `verbatim` Git strips lines starting with `#` (Markdown headings).
 

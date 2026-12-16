@@ -15,7 +15,7 @@ if [ "$(git cat-file -t "$tag")" = tag ]; then
   fi
 fi
 
-echo '## Änderungen im Detail'
+echo '## Changes in Detail'
 echo
 if [ -n "$previous" ]; then
   range="$previous..$tag"
@@ -26,5 +26,5 @@ git log --no-merges --reverse --format='- %s' "$range"
 
 if [ -n "$previous" ] && [ -n "${GITHUB_REPOSITORY:-}" ]; then
   echo
-  echo "**Vollständiger Vergleich**: ${GITHUB_SERVER_URL:-https://github.com}/$GITHUB_REPOSITORY/compare/$previous...$tag"
+  echo "**Full Changelog**: ${GITHUB_SERVER_URL:-https://github.com}/$GITHUB_REPOSITORY/compare/$previous...$tag"
 fi
