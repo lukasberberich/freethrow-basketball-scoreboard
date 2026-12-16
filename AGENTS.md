@@ -103,12 +103,14 @@ npm run dev --prefix app           # Vite dev server on :4200 (serves the app, p
 ```
 
 Flags can be combined (`node app/server/main.js --dev --host`); they are parsed by `getStartOptions()` in
-[app/server/startup.js](app/server/startup.js) (tested in `startup.test.js`). The packaged executable always behaves
-like `--host --open` (`--no-open` turns the browser off), so there is no start script. Paths are resolved relative to
-`main.js`, not the working directory: `staticDir` (`app/dist`, with `--dev` `app/client/public`) and `dataDir` (=
-`data/` at the repo root, holds `db/`, `uploads/` and `config.json`). The gym laptop runs the portable release (double
-click on the executable); running from the repo is only for development. The devcontainer forwards ports 3000, 8080
-and 4200.
+[app/server/startup.js](app/server/startup.js) (tested in `startup.test.js`). `--data-dir <folder>` (or
+`--data-dir=<folder>`, relative to the working directory) puts `db/`, `uploads/` and `config.json` into that folder
+instead of the default `dataDir` (also when packaged), e.g. a fresh temp folder for tests, so they never touch the real
+`data/`. The packaged executable always behaves like `--host --open` (`--no-open` turns the browser off), so there is no
+start script. Paths are resolved relative to `main.js`, not the working directory: `staticDir` (`app/dist`, with `--dev`
+`app/client/public`) and `dataDir` (= `data/` at the repo root, holds `db/`, `uploads/` and `config.json`). The gym
+laptop runs the portable release (double click on the executable); running from the repo is only for development. The
+devcontainer forwards ports 3000, 8080 and 4200.
 
 [.vscode/launch.json](.vscode/launch.json) has `Launch Node` (`app/server/main.js --dev`), `Launch Front` (Vite dev
 server in `app/`) and the compound `Launch Node + Front`, which starts both.

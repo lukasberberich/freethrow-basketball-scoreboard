@@ -8,10 +8,13 @@ import path from 'node:path';
  * - dataDir: runtime data (db/, uploads/, config.json). Repo: data/ at the repo root, in dev mode too (the Vite dev
  *   server forwards upload URLs to the Node server). Packaged: the folder of the executable.
  *
- * @param {{ isPackaged: boolean, isDevMode: boolean, execPath: string, serverDir: string }} options
- *   execPath: process.execPath (the .exe when packaged); serverDir: the folder of main.js (app/server)
+ * - dataDir can be set with --data-dir (startup.js); it then replaces the default above, packaged or not.
+ *
+ * @param {{ isPackaged: boolean, isDevMode: boolean, execPath: string, serverDir: string, dataDirOption?: string | null }} options
+ *   execPath: process.execPath (the .exe when packaged); serverDir: the folder of main.js (app/server);
+ *   dataDirOption: absolute path from --data-dir, null/undefined = default
  */
-export function resolvePaths({ isPackaged, isDevMode, execPath, serverDir }) {
+export function resolvePaths({ isPackaged, isDevMode, execPath, serverDir, dataDirOption }) {
   let staticDir;
   let dataDir;
   if (isPackaged) {
@@ -21,6 +24,9 @@ export function resolvePaths({ isPackaged, isDevMode, execPath, serverDir }) {
     const appDir = path.join(serverDir, '..');
     dataDir = path.join(appDir, '..', 'data');
     staticDir = isDevMode ? path.join(appDir, 'client', 'public') : path.join(appDir, 'dist');
+  }
+  if (dataDirOption) {
+    dataDir = dataDirOption;
   }
   return {
     staticDir,

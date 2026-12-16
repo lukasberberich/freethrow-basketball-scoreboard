@@ -77,11 +77,12 @@ npm run build --prefix app      # Tests ausführen und Client bauen (app/dist)
 node app/server/main.js         # http://localhost:3000/controller
 ```
 
-| Option   | Wirkung                                                                                                                   |
-| -------- | ------------------------------------------------------------------------------------------------------------------------- |
-| `--host` | lauscht auf `0.0.0.0` statt `127.0.0.1`, damit andere Geräte (z.B. ein Streaming-PC) `/view` oder `/stream` öffnen können |
-| `--open` | öffnet nach dem Start Controller und Anzeige im Standard-Browser                                                          |
-| `--dev`  | ausführliches Logging, liefert `app/client/public` statt `app/dist` aus (für den Vite-Dev-Server)                         |
+| Option                | Wirkung                                                                                                                   |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `--host`              | lauscht auf `0.0.0.0` statt `127.0.0.1`, damit andere Geräte (z.B. ein Streaming-PC) `/view` oder `/stream` öffnen können |
+| `--open`              | öffnet nach dem Start Controller und Anzeige im Standard-Browser                                                          |
+| `--dev`               | ausführliches Logging, liefert `app/client/public` statt `app/dist` aus (für den Vite-Dev-Server)                         |
+| `--data-dir <ordner>` | legt `db/`, `uploads/` und `config.json` in diesen Ordner statt nach `data/` (z.B. für Tests)                             |
 
 Der Server nutzt Port **3000** (HTTP) und **8080** (WebSocket).
 

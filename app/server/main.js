@@ -27,9 +27,9 @@ import {
 } from './uploads.js';
 import { emptySoundboard, normalizeSoundboard, soundboardAfterDelete } from '../shared/soundboard.js';
 
-// --dev, --host, --open (startup.js). Packaged = Node SEA, see scripts/package.js: always --host --open.
+// --dev, --host, --open, --data-dir (startup.js). Packaged = Node SEA, see scripts/package.js: always --host --open.
 const isPackaged = isSea();
-const { isDevMode, host: broadcastInNetwork, openBrowser } = getStartOptions(process.argv, isPackaged);
+const { isDevMode, host: broadcastInNetwork, openBrowser, dataDir: dataDirOption } = readStartOptions();
 
 // Folders and files, independent of the working directory (see paths.js).
 const { staticDir, uploadDir, dbDir, configPath } = resolvePaths({
@@ -38,7 +38,17 @@ const { staticDir, uploadDir, dbDir, configPath } = resolvePaths({
   execPath: process.execPath,
   // not used when packaged (scripts/package.js bundles to CommonJS and defines import.meta.dirname as '')
   serverDir: import.meta.dirname,
+  dataDirOption,
 });
+
+function readStartOptions() {
+  try {
+    return getStartOptions(process.argv, isPackaged, process.cwd());
+  } catch (error) {
+    console.error(error.message);
+    process.exit(1);
+  }
+}
 
 // Persistent settings across days (unlike the daily DB), e.g. { "defaultBackground": "halle.jpg" }.
 // Lives next to db/ and uploads/; created on the first real change. Missing keys use DEFAULT_CONFIG.
@@ -264,6 +274,9 @@ server.listen(port, hostname, () => {
   console.log(`
     Scoreboard ist unter http://${hostname}:${port}/controller bzw http://${hostname}:${port}/view zu finden.
     ZUM BEENDEN DES SCOREBOARDS DIESES FENSTER SCHLIESSEN!`);
+  if (dataDirOption) {
+    console.log(`    Daten (db/, uploads/, config.json) liegen in ${dataDirOption}`);
+  }
   if (openBrowser) {
     START_PAGES.forEach((page) => openInBrowser(`http://localhost:${port}${page}`));
   }

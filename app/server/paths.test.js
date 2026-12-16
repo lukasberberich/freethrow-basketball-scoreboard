@@ -41,4 +41,32 @@ describe('resolvePaths', () => {
       });
     }
   });
+
+  it('keeps db/, uploads/ and config.json in the --data-dir folder, repo and packaged', () => {
+    const dataDirOption = path.join(path.sep, 'tmp', 'scoreboard-test');
+    const exeDir = path.join(path.sep, 'scoreboard');
+    const repoPaths = resolvePaths({
+      isPackaged: false,
+      isDevMode: false,
+      execPath: '/usr/bin/node',
+      serverDir,
+      dataDirOption,
+    });
+    expect(repoPaths).toEqual({
+      staticDir: path.join(repo, 'app', 'dist'),
+      dataDir: dataDirOption,
+      uploadDir: path.join(dataDirOption, 'uploads'),
+      dbDir: path.join(dataDirOption, 'db'),
+      configPath: path.join(dataDirOption, 'config.json'),
+    });
+    const packagedPaths = resolvePaths({
+      isPackaged: true,
+      isDevMode: false,
+      execPath: path.join(exeDir, 'freethrow-scoreboard'),
+      serverDir,
+      dataDirOption,
+    });
+    expect(packagedPaths.staticDir).toBe(path.join(exeDir, 'public'));
+    expect(packagedPaths.dataDir).toBe(dataDirOption);
+  });
 });
