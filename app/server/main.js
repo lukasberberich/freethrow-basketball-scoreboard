@@ -58,6 +58,7 @@ const DEFAULT_CONFIG = {
   displayTextColor: '#000000', // text on /view and /stream
   displayMirrored: false, // false: /view oriented like the controller; true: the other way round
   controllerSwapped: false, // false: home left in the controller; true: away left
+  controllerPreview: true, // live picture of /view in the controller's lower area
   controllerBackgroundColor: '#2f3338',
   controllerTextColor: '#ffffff',
   // home team: every change becomes the new default (the away team is per game, daily DB)
@@ -84,6 +85,7 @@ const CONFIG_ENTRIES = {
   [ACTIONS.CONFIG.CONTROLLER_TEXT_COLOR]: colorEntry('controllerTextColor'),
   [ACTIONS.CONFIG.DISPLAY_MIRRORED]: booleanEntry('displayMirrored'),
   [ACTIONS.CONFIG.CONTROLLER_SWAPPED]: booleanEntry('controllerSwapped'),
+  [ACTIONS.CONFIG.CONTROLLER_PREVIEW]: booleanEntry('controllerPreview'),
   [ACTIONS.CONFIG.HOME_NAME]: {
     key: 'homeName',
     normalize: (v) =>

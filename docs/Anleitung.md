@@ -19,12 +19,14 @@ und Entwicklung stehen in der [README](../README.md).
       - [Periode](#periode)
       - [Timeout-Uhr](#timeout-uhr)
       - [Buzzer](#buzzer)
-    - [Sponsoren-Liste](#sponsoren-liste)
+    - [Sponsoren](#sponsoren)
+    - [Live-Vorschau](#live-vorschau)
     - [Soundboard](#soundboard)
     - [Dropdown-Menü](#dropdown-menü)
       - [Team-Einstellungen](#team-einstellungen)
       - [Anzeige-Einstellungen](#anzeige-einstellungen)
       - [Controller-Einstellungen](#controller-einstellungen)
+      - [Sponsoren-Einstellungen](#sponsoren-einstellungen)
       - [Soundboard-Einstellungen](#soundboard-einstellungen)
       - [Spielzeit-Einstellungen](#spielzeit-einstellungen)
       - [Verlängerung ansetzen](#verlängerung-ansetzen)
@@ -74,11 +76,11 @@ Controller vor dem Hochladen nach: "ERSETZEN" überschreibt die vorhandene Datei
 Dateien hoch (bzw. "ABBRECHEN", wenn es keine neuen gibt). Ein ersetztes Bild erscheint sofort auf allen offenen
 Anzeigen, ohne sie neu zu laden.
 
-Statt über den Knopf und den Datei-Explorer lassen sich Dateien auch einfach mit der Maus hineinziehen: auf die
-Sponsoren-Liste, in die Spalte eines Teams (Logos), auf den Dialog ANZEIGE-EINSTELLUNGEN (Hintergründe) oder in den
-Bereich HOCHGELADENE SOUNDS. Beim Darüberziehen legt sich eine farbige, gestrichelt umrandete Fläche über den Bereich;
-in der Mitte steht, was hochgeladen wird. In den Dialogen weist unter dem Knopf zum Hochladen ein kurzer Text darauf
-hin, bei den Sponsoren der Tooltip am Plus-Knopf.
+Statt über den Knopf und den Datei-Explorer lassen sich Dateien auch einfach mit der Maus hineinziehen: auf die Liste im
+Dialog SPONSOREN-EINSTELLUNGEN, in die Spalte eines Teams (Logos), auf den Dialog ANZEIGE-EINSTELLUNGEN (Hintergründe)
+oder in den Bereich HOCHGELADENE SOUNDS. Beim Darüberziehen legt sich eine farbige, gestrichelt umrandete Fläche über
+den Bereich; in der Mitte steht, was hochgeladen wird. Unter dem Knopf zum Hochladen weist jeweils ein kurzer Text
+darauf hin.
 
 Hinweis: Windows zeigt beim ersten Start evtl. eine SmartScreen-Warnung ("Unbekannter Herausgeber"), weil das Programm
 nicht signiert ist: _Weitere Informationen_ → _Trotzdem ausführen_.
@@ -110,7 +112,7 @@ Absturz), geht es mit dem gespeicherten Spielstand weiter.
 
 ![Controller Interface](img/anleitung_img/controller.png)
 
-Das Interface des Controllers ist in 5 Bereiche aufgeteilt:
+Das Interface des Controllers ist in 6 Bereiche aufgeteilt:
 
 - [Heimteam](#interface-für-heim---gastteam) ([Name](#name), [Logo](#logo), [Punkte](#punkte), [Fouls](#fouls),
   [Timeouts](#timeouts))
@@ -119,8 +121,9 @@ Das Interface des Controllers ist in 5 Bereiche aufgeteilt:
   [Buzzer](#buzzer))
 - [Gastteam](#interface-für-heim---gastteam) ([Name](#name), [Logo](#logo), [Punkte](#punkte), [Fouls](#fouls),
   [Timeouts](#timeouts))
-- [Sponsoren-Liste](#sponsoren-liste) ([Logos der Sponsoren](#sponsoren-liste), die z.B. während Pausen auf der Anzeige
-  durchlaufen können)
+- [Sponsoren](#sponsoren) (Logos der Sponsoren, die z.B. während Pausen auf der Anzeige durchlaufen können, und der
+  Sponsor of the Day)
+- [Live-Vorschau](#live-vorschau) der Anzeige
 - [Soundboard](#soundboard)
 
 Zusätzlich gibt es oben rechts ein [Dropdown-Menü](#dropdown-menü), in dem folgende Aktionen möglich sind:
@@ -240,34 +243,36 @@ Für das Abspielen des Buzzers kann der entsprechende Knopf gedrückt und gehalt
 Anzeigen von Wechseln genutzt werden. Die Buzzer zum Ende der Spielzeit, zum Ende von Pausen oder zum Ende von Timeouts
 werden von alleine abgespielt.
 
-### Sponsoren-Liste
+### Sponsoren
 
-Bei der Liste der Sponsoren gibt es folgende Möglichkeiten der Interaktion:
+Unten links im Controller:
 
-- Play-Knopf: Mit dem Play-Knopf wird auf der Anzeige die Liste der Sponsoren animiert durchlaufen. Dies kann nur
-  während Pausen und Timeouts aktiviert werden.
-- Stopp-Knopf: Mit dem Stopp-Knopf wird die Anzeige der Liste der Sponsoren gestoppt.
-- Plus-Knopf: Durch das Klicken des Plus-Knopfes öffnet sich der Datei-Explorer, in dem Bilder/Logos der Sponsoren
-  hochgeladen werden können. Es können mehrere Bilder auf einmal ausgewählt oder auf die Liste gezogen werden.
-- Stern-Knopf: Mit diesem Knopf kann der Sponsor als `Sponsor of the Day` ausgewählt werden. Dieser wird auf der Anzeige
-  im unteren Bereich während des Spiels dauerhaft dargestellt. Zudem wird der Sponsor of the Day während des PREGAME
-  Countdowns auf der Anzeige dargestellt. Ist kein Sponsor of the Day ausgewählt, laufen während des PREGAME Countdowns
-  alle Sponsoren nacheinander.
-- Minus-Knopf: Bei jedem Eintrag in der Liste der Sponsoren kann auf einen Minus-Knopf geklickt werden. Durch diesen
-  wird der Sponsor aus der Liste entfernt.
-- Suchfeld: Über der Liste filtert das Suchfeld die Sponsoren nach ihrem Dateinamen. Groß-/Kleinschreibung, Umlaute
-  (`Müller` findet `Mueller.png`) und Trennzeichen (`_`, `-`) spielen dabei keine Rolle; bei mehreren Wörtern müssen
-  alle vorkommen. Das X im Feld oder die Escape-Taste leert die Suche. Mit Enter, Escape oder nach drei Sekunden ohne
-  Tippen verlässt der Cursor das Suchfeld, damit die Leertaste wieder die Spielzeit startet und stoppt. Beim Hochladen
-  wird die Suche geleert, damit die neuen Sponsoren sichtbar sind. Die Liste zeigt alle (gefilterten) Sponsoren und
-  lässt sich scrollen. Der Play-Knopf spielt immer alle Sponsoren ab, nicht nur die gefilterten.
+- Play-/Stopp-Knopf: Ein Klick auf den Knopf mit dem Play-Symbol lässt die Sponsoren auf der Anzeige animiert
+  nacheinander durchlaufen. Dies kann nur während Pausen, Timeouts oder bei stehender Uhr aktiviert werden. Solange die
+  Sponsoren laufen, ist der Knopf grün und zeigt das Stopp-Symbol; ein weiterer Klick stoppt sie. Es laufen immer alle
+  hochgeladenen Sponsoren.
+- SPONSOR OF THE DAY: zeigt das Logo des gewählten Sponsor of the Day, oder "KEINER". Er wird auf der Anzeige im unteren
+  Bereich während des Spiels dauerhaft dargestellt und zudem während des PREGAME Countdowns. Ist kein Sponsor of the Day
+  ausgewählt, laufen während des PREGAME Countdowns alle Sponsoren nacheinander.
+
+Hochladen, Entfernen und die Wahl des Sponsor of the Day geschehen in den
+[Sponsoren-Einstellungen](#sponsoren-einstellungen) im Dropdown-Menü.
+
+### Live-Vorschau
+
+In der Mitte unten zeigt der Controller ein kleines, live mitlaufendes Abbild der Anzeige, so wie sie gerade auf dem
+Fernseher zu sehen ist (inkl. Hintergrund, Spiegelung und Sponsoren). So lässt sich auch ohne Blick zum Fernseher
+prüfen, was die Zuschauer sehen. Ein Klick auf die Vorschau öffnet die Anzeige in einem neuen Tab. Auf langsamen
+Rechnern lässt sich die Vorschau in den [Controller-Einstellungen](#controller-einstellungen) abschalten; ihr Platz
+bleibt dann frei.
 
 ### Soundboard
 
 Mit dem Soundboard können bis zu 6 eigene Sounds abgespielt werden (z. B. ein Jingle nach einem Dreier). Ein Klick auf
 einen Knopf spielt seinen Sound von vorne ab; solange er läuft, ist der Knopf grün, und ein weiterer Klick stoppt ihn.
-Knöpfe ohne Sound sind blass und lassen sich nicht anklicken. Name und Sound jedes Knopfs werden in den
-[Soundboard-Einstellungen](#soundboard-einstellungen) im Dropdown-Menü festgelegt. Mit dem Scoreboard werden keine
+Es werden nur Knöpfe angezeigt, denen ein Sound zugewiesen ist. Ist noch keinem Knopf ein Sound zugewiesen, steht dort
+"KEINE SOUNDS BELEGT" mit einem Knopf, der die Soundboard-Einstellungen öffnet. Name und Sound jedes Knopfs werden in
+den [Soundboard-Einstellungen](#soundboard-einstellungen) im Dropdown-Menü festgelegt. Mit dem Scoreboard werden keine
 Sounds mitgeliefert.
 
 ### Dropdown-Menü
@@ -276,7 +281,8 @@ Das Dropdown-Menü bietet folgende Möglichkeiten:
 
 - [Name, Logo und Farbe der Teams ändern](#team-einstellungen)
 - [Anzeige öffnen, spiegeln, Hintergrund und Text-Farbe der Anzeige ändern](#anzeige-einstellungen)
-- [Farben des Controllers ändern, Teams im Controller tauschen](#controller-einstellungen)
+- [Farben des Controllers ändern, Teams im Controller tauschen, Live-Vorschau ein- und ausschalten](#controller-einstellungen)
+- [Sponsoren hochladen und entfernen, Sponsor of the Day wählen](#sponsoren-einstellungen)
 - [Soundboard-Knöpfe benennen und Sounds hochladen](#soundboard-einstellungen)
 - [Spielzeit-Einstellungen](#spielzeit-einstellungen)
 - [Verlängerung ansetzen](#verlängerung-ansetzen)
@@ -295,9 +301,9 @@ Mit einem Klick auf den Knopf öffnet sich ein Dialog mit je einer Spalte für d
   erscheinen danach in beiden Spalten, das zuletzt hochgeladene ist für dieses Team gleich ausgewählt. Mit dem roten ×
   an einem Logo wird es nach einer Rückfrage sofort gelöscht (nicht erst mit "Übernehmen"); Teams, die es verwenden,
   haben danach kein Logo mehr. Das Suchfeld über den Logos filtert sie nach dem Dateinamen, nach denselben Regeln wie
-  bei der [Sponsoren-Liste](#sponsoren-liste); jede Spalte hat ihre eigene Suche. Die Basketball-Kachel und das
-  ausgewählte Logo bleiben immer sichtbar; beim Hochladen werden beide Suchen geleert. Es lohnt sich also, Logos nach
-  dem Verein zu benennen (z. B. `TSV_Musterstadt.png`).
+  bei den [Sponsoren-Einstellungen](#sponsoren-einstellungen); jede Spalte hat ihre eigene Suche. Die Basketball-Kachel
+  und das ausgewählte Logo bleiben immer sichtbar; beim Hochladen werden beide Suchen geleert. Es lohnt sich also, Logos
+  nach dem Verein zu benennen (z. B. `TSV_Musterstadt.png`).
 
 Erst mit "Übernehmen" werden die Änderungen gespeichert:
 
@@ -338,9 +344,9 @@ Hintergrund und Text-Farbe zusammen aussehen.
 Erst mit "Übernehmen" werden die Änderungen auf die Anzeige übertragen. Der Controller selbst zeigt kein
 Hintergrundbild, siehe [Controller-Einstellungen](#controller-einstellungen).
 
-Dauerhafte Einstellungen (Standard-Hintergrund, Text-Farbe der Anzeige, Farben des Controllers, Soundboard) speichert
-das Scoreboard in der Datei `config.json` neben den Ordnern `db` und `uploads`. Sie wird beim ersten Ändern einer dieser
-Einstellungen angelegt. Wird sie gelöscht, gelten wieder die Standard-Werte.
+Dauerhafte Einstellungen (Standard-Hintergrund, Text-Farbe der Anzeige, Einstellungen des Controllers, Soundboard)
+speichert das Scoreboard in der Datei `config.json` neben den Ordnern `db` und `uploads`. Sie wird beim ersten Ändern
+einer dieser Einstellungen angelegt. Wird sie gelöscht, gelten wieder die Standard-Werte.
 
 #### Controller-Einstellungen
 
@@ -350,10 +356,33 @@ Mit einem Klick auf den Knopf öffnet sich ein Dialog mit den Einstellungen für
 - **TEAMS IM CONTROLLER TAUSCHEN**: zeigt im Controller das Gastteam links und das Heimteam rechts, z. B. wenn die Bänke
   andersherum stehen. Die Anzeige folgt dem Controller (mit "Anzeige spiegeln" ist sie weiterhin seitenverkehrt zum
   Controller). Der Ballbesitz-Pfeil zeigt eine Richtung auf dem Spielfeld an und bleibt beim Tauschen unverändert.
+- **LIVE-VORSCHAU DER ANZEIGE**: zeigt im unteren Bereich ein kleines Abbild der Anzeige (siehe
+  [Live-Vorschau](#live-vorschau)). Standardmäßig an. Die Vorschau lädt die Anzeige ein zweites Mal; auf langsamen
+  Rechnern kann es helfen, sie abzuschalten.
 - **HINTERGRUND-FARBE / TEXT-FARBE**: Der Controller zeigt statt des Hintergrundbildes eine einfarbige Fläche (Standard:
   Dunkelgrau mit weißer Schrift). Der Knopf "AUTOMATISCH" wählt als Text-Farbe Schwarz oder Weiß, je nachdem, was auf
   dem Hintergrund besser lesbar ist. "STANDARD WIEDERHERSTELLEN" setzt beide Farben zurück. Die Farben haben keinen
   Einfluss auf die Anzeige.
+
+#### Sponsoren-Einstellungen
+
+Mit einem Klick auf den Knopf öffnet sich ein Dialog mit allen hochgeladenen Sponsoren (Logo und Dateiname):
+
+![Sponsoren-Einstellungen](img/anleitung_img/sponsor_dialog.png)
+
+- **Suchfeld**: filtert die Sponsoren nach ihrem Dateinamen. Groß-/Kleinschreibung, Umlaute (`Müller` findet
+  `Mueller.png`) und Trennzeichen (`_`, `-`) spielen dabei keine Rolle; bei mehreren Wörtern müssen alle vorkommen. Das
+  X im Feld oder die Escape-Taste leert die Suche. Beim Hochladen wird die Suche geleert, damit die neuen Sponsoren
+  sichtbar sind.
+- **☆ / ★**: wählt den Sponsor als `Sponsor of the Day` aus (★), ein weiterer Klick hebt die Auswahl wieder auf. Es kann
+  höchstens ein Sponsor of the Day gewählt sein (siehe [Sponsoren](#sponsoren)).
+- **×**: Mit dem roten × wird ein Sponsor nach einer Rückfrage sofort gelöscht (nicht erst mit "Übernehmen"). War er der
+  Sponsor of the Day, gibt es danach keinen mehr.
+- **SPONSOREN HOCHLADEN**: öffnet den Datei-Explorer, in dem ein oder mehrere Bilder ausgewählt werden können. Sie
+  werden sofort hochgeladen und erscheinen in der Liste. Bilder lassen sich auch auf die Liste ziehen.
+
+Erst mit "Übernehmen" wird der gewählte Sponsor of the Day auf die Anzeige übertragen; "Abbrechen" lässt ihn
+unverändert. Hochgeladene und gelöschte Sponsoren bleiben in beiden Fällen hochgeladen bzw. gelöscht.
 
 #### Soundboard-Einstellungen
 

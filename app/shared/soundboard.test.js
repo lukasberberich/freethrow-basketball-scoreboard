@@ -8,6 +8,7 @@ import {
   SOUNDBOARD_SIZE,
   soundboardAfterDelete,
   soundFileName,
+  visibleSoundboardSlots,
 } from './soundboard.js';
 
 describe('soundFileName', () => {
@@ -94,5 +95,30 @@ describe('getSoundLabel', () => {
     expect(getSoundLabel({ name: '', sound: 'swish.sound.mp3' })).toBe('swish.sound');
     expect(getSoundLabel({ name: '', sound: null })).toBe('');
     expect(getSoundLabel(undefined)).toBe('');
+  });
+});
+
+describe('visibleSoundboardSlots', () => {
+  it('lists the indexes of the buttons with a sound, in order', () => {
+    const board = normalizeSoundboard([
+      { name: 'A', sound: null },
+      { name: '', sound: 'b.mp3' },
+      { name: 'C', sound: null },
+      { name: 'D', sound: 'd.mp3' },
+    ]);
+    expect(visibleSoundboardSlots(board)).toEqual([1, 3]);
+  });
+
+  it('hides buttons with a name but without a sound', () => {
+    expect(visibleSoundboardSlots([{ name: 'NUR NAME', sound: null }])).toEqual([]);
+  });
+
+  it('shows nothing for an empty or invalid soundboard', () => {
+    expect(visibleSoundboardSlots(emptySoundboard())).toEqual([]);
+    expect(visibleSoundboardSlots(undefined)).toEqual([]);
+  });
+
+  it('ignores sounds without a sound extension (normalized away)', () => {
+    expect(visibleSoundboardSlots([{ name: 'X', sound: 'bild.png' }])).toEqual([]);
   });
 });

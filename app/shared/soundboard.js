@@ -85,3 +85,14 @@ export function getSoundLabel(slot) {
   }
   return file.includes('.') ? file.slice(0, file.lastIndexOf('.')) : file;
 }
+
+/**
+ * Indexes of the soundboard buttons the controller shows: only those with a sound, in their order. Indexes (not slots),
+ * because playing and stopping goes by the button's position in CONFIG.SOUNDBOARD.
+ *
+ * @param {{ name: string, sound: string | null }[]} soundboard
+ * @returns {number[]}
+ */
+export function visibleSoundboardSlots(soundboard) {
+  return normalizeSoundboard(soundboard).flatMap((slot, i) => (slot.sound ? [i] : []));
+}

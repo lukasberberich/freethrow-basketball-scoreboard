@@ -25,6 +25,7 @@ auf einem Laptop am Kampfgericht: Ein kleiner Node-Server stellt im Browser drei
 - frei einstellbarer Spielablauf (Anzahl und Länge der Perioden, Pausen, Timeouts, Teamfouls, Verlängerungen), mit
   Vorlagen (`Erwachsene 4x10`, `U12 8x5`). Man könnte also auch alternative Modi für Turniere oder Ähnliches nutzen.
 - Team-Logos, Hintergrundbilder und Sponsoren-Logos per Upload, Sponsoren-Karussell und "Sponsor of the Day"
+- Live-Vorschau der Anzeige im Controller und ein frei belegbares Soundboard
 - Spielstand wird laufend gespeichert: nach einem Neustart am selben Tag geht es nahtlos weiter
 - keine Internetverbindung nötig, keine Installation auf dem Spiel-Laptop (portable Version für Windows und Linux)
 

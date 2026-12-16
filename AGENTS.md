@@ -98,7 +98,8 @@ The root `package.json` only holds tooling (esbuild, the `node` binary for packa
     Chromium runs with `--autoplay-policy=no-user-gesture-required`.
   - Helpers in [e2e/helpers.js](app/e2e/helpers.js): `open(page, route)` / `reload(page)` wait until the page's
     WebSocket has answered every `READ.*` of `init()` (a late answer would otherwise overwrite what the test just did,
-    e.g. the selected period), so use them instead of `page.goto` / `page.reload` on controller, view and stream.
+    e.g. the selected period), so use them instead of `page.goto` / `page.reload` on controller, view and stream. They
+    wait for every open socket of the page, also the one of the controller's live preview (iframe with `/view`).
     `selectPeriod` (clicks the period's tile), `setGameClock` (fills the fields, `clockField(page, 'Minuten')`),
     `clickMenu` (the ⋮ menu opens on hover), `expectAlert`; `syncDisplay(controller, view)` adds a foul and waits for it
     on the view, so everything sent before has arrived (needed before asserting that something did _not_ change there).
@@ -241,11 +242,12 @@ dev server proxies `/ws` to the Node server on 3000 ([app/vite.config.js](app/vi
   `<uploadDir>/logos/<safeFileName>` right away; a team using it gets none (`m.logoAfterDelete` in the controller and
   the dialog; the server clears `config.homeLogo` / the `AWAY.LOGO` row and broadcasts `CONFIG.HOME_LOGO` /
   `AWAY.LOGO`).
-- **Soundboard**: 6 buttons in the controller, `CONFIG.SOUNDBOARD` (config.json) = array of `{ name, sound }` (`sound` =
-  file name in `<uploadDir>/sounds/` or `null`). Rules and helpers (`normalizeSoundboard`, `soundboardAfterDelete`,
-  `getSoundLabel`, `isSoundFile`, `SOUND_EXTENSIONS`) live in [app/shared/soundboard.js](app/shared/soundboard.js), used
-  by the server (normalize on write and read) and re-exported by `main.js`. `UPLOAD.SOUND` sends the file **unchanged**
-  as a data URL (`readFileAsDataUrl`, max `MAX_SOUND_FILE_SIZE` = 20 MB, both in `uploads.js`); the server only accepts
+- **Soundboard**: 6 buttons, the controller shows only those with a sound (`visibleSoundboardSlots`),
+  `CONFIG.SOUNDBOARD` (config.json) = array of `{ name, sound }` (`sound` = file name in `<uploadDir>/sounds/` or
+  `null`). Rules and helpers (`normalizeSoundboard`, `soundboardAfterDelete`, `getSoundLabel`, `isSoundFile`,
+  `SOUND_EXTENSIONS`) live in [app/shared/soundboard.js](app/shared/soundboard.js), used by the server (normalize on
+  write and read) and re-exported by `main.js`. `UPLOAD.SOUND` sends the file **unchanged** as a data URL
+  (`readFileAsDataUrl`, max `MAX_SOUND_FILE_SIZE` = 20 MB, both in `uploads.js`); the server only accepts
   `SOUND_EXTENSIONS` and stores it under its `safeFileName()`. `UPLOAD.SOUND.DELETE` (`UPLOAD.SOUND_DELETE`) deletes the
   file right away; buttons with that sound keep their name, lose the sound, and the server broadcasts
   `CONFIG.SOUNDBOARD`. Edited in [SoundboardSettingsDialog.jsx](app/client/src/components/SoundboardSettingsDialog.jsx)
@@ -344,8 +346,15 @@ answers with an existing write action). When you add or rename an action, change
   `/stream`, edited in [DisplaySettingsDialog.jsx](app/client/src/components/DisplaySettingsDialog.jsx), menu
   `ANZEIGE-EINSTELLUNGEN`). Its own colors are `CONFIG.CONTROLLER_BACKGROUND_COLOR` / `CONFIG.CONTROLLER_TEXT_COLOR`
   (config.json), edited in [ControllerSettingsDialog.jsx](app/client/src/components/ControllerSettingsDialog.jsx) (menu
-  `CONTROLLER-EINSTELLUNGEN`, also holds `CONFIG.CONTROLLER_SWAPPED`). Borders use `var(--line-color)`. Nothing is kept
-  in `localStorage`.
+  `CONTROLLER-EINSTELLUNGEN`, also holds `CONFIG.CONTROLLER_SWAPPED` and `CONFIG.CONTROLLER_PREVIEW`). Borders use
+  `var(--line-color)`. Nothing is kept in `localStorage`.
+- Lower area of the controller: `#sponsors` (one start/stop button for the sponsors, green while playing, and the
+  sponsor of the day), `#preview` (live picture of `/view` in an iframe, 16:9, `pointer-events: none`, a click on the
+  link around it opens `/view` in a new tab; only with `CONFIG.CONTROLLER_PREVIEW`, which the signal treats as off until
+  it was read; switched off, its place stays empty) and `#soundboard`. Sponsors are uploaded, searched, deleted (with
+  confirm) and chosen as sponsor of the day only in
+  [SponsorSettingsDialog.jsx](app/client/src/components/SponsorSettingsDialog.jsx) (menu `SPONSOREN-EINSTELLUNGEN`):
+  uploads and deletes happen right away, the sponsor of the day only with "Übernehmen".
 - Dialogs are separate components in [app/client/src/components/](app/client/src/components/) (`*Dialog.jsx`). All of
   them sit in the `.controller-dialogs` wrapper, outside `#main` (whose grid and button styles would apply).
 - The game clock dialog ([GameClockDialog.jsx](app/client/src/components/GameClockDialog.jsx)) has one field each for

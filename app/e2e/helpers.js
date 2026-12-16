@@ -28,24 +28,39 @@ async function whileConnecting(page, navigate) {
   await ready;
 }
 
+/**
+ * Resolves once every open WebSocket of the page has had all its READ.* answered. The controller's live preview (an
+ * iframe with /view) opens a second one; the page's own socket opens first, so it is always among them.
+ */
 function waitForInitReplies(page) {
   return new Promise((resolve) => {
-    page.once('websocket', (ws) => {
+    const sockets = [];
+    const check = () => {
+      if (sockets.every((s) => s.reads > 0 && s.replies >= s.reads)) {
+        page.off('websocket', onSocket);
+        resolve();
+      }
+    };
+    const onSocket = (ws) => {
       // init() sends all READ.* at once on open; the server answers each one once
-      let reads = 0;
-      let replies = 0;
+      const socket = { reads: 0, replies: 0 };
+      sockets.push(socket);
       ws.on('framesent', (frame) => {
         if (String(frame.payload).includes('"action":"READ.')) {
-          reads++;
+          socket.reads++;
         }
       });
       ws.on('framereceived', () => {
-        replies++;
-        if (reads > 0 && replies >= reads) {
-          resolve();
-        }
+        socket.replies++;
+        check();
       });
-    });
+      // e.g. the preview's iframe, removed again once the controller read that the preview is off
+      ws.on('close', () => {
+        sockets.splice(sockets.indexOf(socket), 1);
+        check();
+      });
+    };
+    page.on('websocket', onSocket);
   });
 }
 

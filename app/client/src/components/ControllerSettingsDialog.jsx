@@ -6,18 +6,22 @@ const [background, setBackground] = createSignal(m.DEFAULT_CONTROLLER_COLORS.bac
 const [text, setText] = createSignal(m.DEFAULT_CONTROLLER_COLORS.text);
 // CONFIG.CONTROLLER_SWAPPED: away team on the left of the controller (the display follows)
 const [swapped, setSwapped] = createSignal(false);
+// CONFIG.CONTROLLER_PREVIEW: live picture of /view in the controller's lower area
+const [preview, setPreview] = createSignal(true);
 let applySettings = () => {};
 
 /**
- * Opens the settings of the controller itself: background and text color, teams swapped (all in config.json).
+ * Opens the settings of the controller itself: background and text color, teams swapped, live preview (all in
+ * config.json).
  *
- * @param {{ background: string, text: string, swapped: boolean }} current
- * @param {Function} applyFn ({ background, text, swapped }) => void
+ * @param {{ background: string, text: string, swapped: boolean, preview: boolean }} current
+ * @param {Function} applyFn ({ background, text, swapped, preview }) => void
  */
 export function openControllerSettingsDialog(current, applyFn) {
   setBackground(current.background);
   setText(current.text);
   setSwapped(!!current.swapped);
+  setPreview(!!current.preview);
   applySettings = applyFn;
   setOpen(true);
 }
@@ -46,6 +50,16 @@ export function ControllerSettingsDialog() {
               <span class="hint">
                 Gastteam links, Heimteam rechts. Die Anzeige folgt (mit „Anzeige spiegeln“ ist sie weiterhin
                 seitenverkehrt zum Controller). Der Ballbesitz-Pfeil bleibt unverändert.
+              </span>
+            </span>
+          </label>
+
+          <label class="swap">
+            <input type="checkbox" checked={preview()} onChange={(e) => setPreview(e.currentTarget.checked)} />
+            <span>
+              LIVE-VORSCHAU DER ANZEIGE
+              <span class="hint">
+                Zeigt im unteren Bereich ein kleines Abbild der Anzeige (/view). Auf langsamen Rechnern abschalten.
               </span>
             </span>
           </label>
@@ -98,7 +112,7 @@ export function ControllerSettingsDialog() {
               type="button"
               class="btn btn-add"
               onClick={() => {
-                applySettings({ background: background(), text: text(), swapped: swapped() });
+                applySettings({ background: background(), text: text(), swapped: swapped(), preview: preview() });
                 closeControllerSettingsDialog();
               }}
             >

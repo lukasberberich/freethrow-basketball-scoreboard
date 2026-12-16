@@ -1,4 +1,4 @@
-import { createEffect, createMemo, createSignal, For, Index, on, Show } from 'solid-js';
+import { createEffect, createSignal, For, on, Show } from 'solid-js';
 import * as m from '../main';
 import * as g from '../gametime';
 import * as c from '../clocklogic';
@@ -12,15 +12,14 @@ import { openPeriodSelectDialog, PeriodSelectDialog } from '../components/Period
 import { ConfirmDialog, DANGER_DIALOG_STYLE, openConfirmDialog } from '../components/ConfirmDialog';
 import { GameSettingsDialog, openGameSettingsDialog } from '../components/GameSettingsDialog';
 import { openSoundboardSettingsDialog, SoundboardSettingsDialog } from '../components/SoundboardSettingsDialog';
+import { openSponsorSettingsDialog, SponsorSettingsDialog } from '../components/SponsorSettingsDialog';
 import { MetaProvider, Title } from '@solidjs/meta';
-import { LoadingSpinner } from '../components/LoadingSpinner';
 import { NonFocusableButton } from '../components/NonFocusableButton';
-import { SearchField } from '../components/SearchField';
 import { TeamLogo } from '../components/TeamLogo';
 import { fileSrc, updateUploadVersions } from '../uploadVersions';
-import { dropFiles, preventFileDropNavigation } from '../dropFiles';
+import { preventFileDropNavigation } from '../dropFiles';
 import ReconnectingWebSocket from 'reconnecting-websocket';
-import { getUploadImageTarget, scaleImage, UPLOAD_IMAGE_ACCEPT, UPLOAD_IMAGE_SIZE } from '../images';
+import { getUploadImageTarget, scaleImage, UPLOAD_IMAGE_SIZE } from '../images';
 import {
   addUploadedFiles,
   createUploadTracker,
@@ -36,7 +35,7 @@ export function Controller() {
   // waits for the server's answer to each upload (UPLOAD.RESULT)
   const uploadTracker = createUploadTracker();
 
-  let main, uploadSponsorInput;
+  let main;
 
   // home name/logo/color: persistent defaults (config.json); away name/logo/color: per game (daily DB)
   let [homeName, setHomeName] = createSignal(m.DEFAULT_HOME_NAME);
@@ -84,6 +83,9 @@ export function Controller() {
   let [displayMirrored, setDisplayMirrored] = createSignal(false);
   // CONFIG.CONTROLLER_SWAPPED (config.json): away team on the left of the controller (the display follows)
   let [controllerSwapped, setControllerSwapped] = createSignal(false);
+  // CONFIG.CONTROLLER_PREVIEW (config.json): live picture of /view in the lower area. Off until read (default on), so a
+  // disabled preview does not load /view for a moment.
+  let [controllerPreview, setControllerPreview] = createSignal(false);
   let [timeoutClockTime, setTimeoutClockTime] = createSignal({
     timer: 0,
     action: m.ACTIONS.TIME.TIMEOUT.SET,
@@ -95,9 +97,6 @@ export function Controller() {
   });
 
   let [sponsorsList, setSponsorsList] = createSignal([]);
-  let [sponsorSearch, setSponsorSearch] = createSignal('');
-  const filteredSponsors = createMemo(() => m.filterFileNames(sponsorsList(), sponsorSearch()));
-  let [sponsorsLoading, setSponsorsLoading] = createSignal(false);
   let [sponsorOfTheDay, setSponsorOfTheDay] = createSignal(null);
   let [sponsorsPlaying, setSponsorsPlaying] = createSignal(false);
   let [availableLogos, setAvailableLogos] = createSignal([]);
@@ -164,6 +163,7 @@ export function Controller() {
     m.readValue(websocket, m.READ_ACTIONS.DISPLAY.BACKGROUND);
     m.readValue(websocket, m.READ_ACTIONS.CONFIG.DISPLAY_MIRRORED);
     m.readValue(websocket, m.READ_ACTIONS.CONFIG.CONTROLLER_SWAPPED);
+    m.readValue(websocket, m.READ_ACTIONS.CONFIG.CONTROLLER_PREVIEW);
     m.readValue(websocket, m.READ_ACTIONS.CONFIG.DEFAULT_BACKGROUND);
     m.readValue(websocket, m.READ_ACTIONS.CONFIG.DISPLAY_TEXT_COLOR);
     m.readValue(websocket, m.READ_ACTIONS.CONFIG.CONTROLLER_BACKGROUND_COLOR);
@@ -273,6 +273,9 @@ export function Controller() {
       case m.ACTIONS.CONFIG.CONTROLLER_SWAPPED:
         setControllerSwapped(value === true);
         break;
+      case m.ACTIONS.CONFIG.CONTROLLER_PREVIEW:
+        setControllerPreview(value === true);
+        break;
       case m.ACTIONS.CONFIG.DISPLAY_TEXT_COLOR:
         setTextColor(value);
         break;
@@ -340,6 +343,7 @@ export function Controller() {
       [textColor, m.ACTIONS.CONFIG.DISPLAY_TEXT_COLOR],
       [displayMirrored, m.ACTIONS.CONFIG.DISPLAY_MIRRORED],
       [controllerSwapped, m.ACTIONS.CONFIG.CONTROLLER_SWAPPED],
+      [controllerPreview, m.ACTIONS.CONFIG.CONTROLLER_PREVIEW],
       [controllerBackgroundColor, m.ACTIONS.CONFIG.CONTROLLER_BACKGROUND_COLOR],
       [controllerTextColor, m.ACTIONS.CONFIG.CONTROLLER_TEXT_COLOR],
       [homeColor, m.ACTIONS.CONFIG.HOME_COLOR],
@@ -461,19 +465,14 @@ export function Controller() {
     setAwayLogo(m.logoAfterDelete(awayLogo(), filename));
   }
 
-  function uploadSponsor() {
+  /** Uploads sponsors (from the sponsor settings dialog). */
+  function uploadSponsors(input, setLoading) {
     uploadImages(
-      uploadSponsorInput,
+      input,
       m.ACTIONS.UPLOAD.SPONSOR.ADD,
       sponsorsList(),
       (filename) => setSponsorsList(addUploadedFiles(sponsorsList(), [filename])),
-      (loading) => {
-        // an active search could hide the new sponsors
-        if (loading) {
-          setSponsorSearch('');
-        }
-        setSponsorsLoading(loading);
-      },
+      setLoading,
     );
   }
 
@@ -693,7 +692,7 @@ export function Controller() {
       return;
     }
     if (sponsorsList().length === 0) {
-      openAlertDialog('KEINE SPONSOREN', "Bitte erst über den '+'-Knopf Sponsoren hochladen.");
+      openAlertDialog('KEINE SPONSOREN', 'Bitte erst über das Menü (SPONSOREN-EINSTELLUNGEN) Sponsoren hochladen.');
       return;
     }
     setSponsorsPlaying(true);
@@ -703,6 +702,23 @@ export function Controller() {
   function stopSponsors() {
     setSponsorsPlaying(false);
     m.sendValue(websocket, { action: m.ACTIONS.UPLOAD.SPONSOR.STOP });
+  }
+
+  /** The one sponsor button: starts the sponsors on the displays, or stops them while they are playing. */
+  function toggleSponsors() {
+    if (sponsorsPlaying()) {
+      stopSponsors();
+    } else {
+      playSponsors();
+    }
+  }
+
+  function openSponsorSettings() {
+    openSponsorSettingsDialog(sponsorOfTheDay(), sponsorsList, uploadSponsors, deleteSponsor, setSponsorOfTheDay);
+  }
+
+  function openSoundboardSettings() {
+    openSoundboardSettingsDialog(soundboard(), availableSounds, uploadSound, deleteSound, setSoundboard);
   }
 
   function openPeriodDialog() {
@@ -1174,81 +1190,51 @@ export function Controller() {
         </div>
 
         <TeamPanel side="right" team={rightTeam} />
-        <div
-          id="sponsors"
-          class="rs-4 cs-8"
-          data-drop-label="SPONSOREN HOCHLADEN"
-          {...dropFiles(() => uploadSponsorInput, sponsorsLoading)}
-        >
-          <NonFocusableButton class="rs-4 c-1 fs-2" onClick={() => playSponsors()} label="&#x23F5;" />
-
-          <NonFocusableButton class="rs-4 c-1 fs-2" onClick={() => stopSponsors()} label="&#x23F9;" />
-
+        {/* sponsor management (upload, delete, sponsor of the day): menu SPONSOREN-EINSTELLUNGEN */}
+        <div id="sponsors" class="rs-4 cs-3">
+          <span class="center tile-label">SPONSOREN</span>
           <NonFocusableButton
-            class="rs-4 c-1 fs-2"
-            disabled={sponsorsLoading()}
-            onClick={() => uploadSponsorInput.click()}
-            title="SPONSOREN HOCHLADEN (oder Bilder auf die Liste ziehen)"
-            label="+"
+            class={'sponsors-toggle fs-2' + (sponsorsPlaying() ? ' playing' : '')}
+            title={sponsorsPlaying() ? 'SPONSOREN STOPPEN' : 'SPONSOREN ABSPIELEN'}
+            onClick={() => toggleSponsors()}
+            label={sponsorsPlaying() ? '\u23F9' : '\u23F5'}
           />
-          <input
-            type="file"
-            class="hide"
-            accept={UPLOAD_IMAGE_ACCEPT}
-            multiple
-            ref={uploadSponsorInput}
-            onChange={() => uploadSponsor()}
-          />
-          <SearchField
-            id="sponsors-search"
-            class="rs-1 c-2"
-            placeholder="SPONSOREN SUCHEN"
-            value={sponsorSearch()}
-            onChange={setSponsorSearch}
-            releaseFocus
-          />
-          <div id="sponsors-list" class="rs-11 c-2">
-            <For each={filteredSponsors()}>
-              {(f) => (
-                <div class="rs-1 cs-1" value={f}>
-                  <img src={fileSrc('sponsors', f)} loading="lazy" decoding="async" />
-                  <span>{f}</span>
-                  <Show
-                    when={sponsorOfTheDay() === f}
-                    fallback={
-                      <NonFocusableButton class="font-bold" onClick={() => setSponsorOfTheDay(f)} label="&#x2606;" />
-                    }
-                  >
-                    <NonFocusableButton class="font-bold" onClick={() => setSponsorOfTheDay(null)} label="&#x2605;" />
-                  </Show>
-                  <NonFocusableButton class="font-bold" onClick={() => deleteSponsor(f)} label="-" />
-                </div>
-              )}
-            </For>
-            <Show when={sponsorsList().length > 0 && filteredSponsors().length === 0}>
-              <p class="hint">KEINE TREFFER</p>
-            </Show>
-            <Show when={sponsorsLoading()}>
-              <div class="loading-container">
-                <LoadingSpinner color={controllerTextColor()} size="50" />
-                <span class="align-center">Loading...</span>
-              </div>
+          <span class="center tile-label">SPONSOR OF THE DAY</span>
+          <div class="sponsor-of-the-day">
+            <Show when={sponsorOfTheDay()} fallback={<span class="hint">KEINER</span>}>
+              <img src={fileSrc('sponsors', sponsorOfTheDay())} title={sponsorOfTheDay()} alt={sponsorOfTheDay()} />
             </Show>
           </div>
         </div>
-        {/* buttons configured in SOUNDBOARD-EINSTELLUNGEN (config.json); a second click stops the sound */}
+        {/* live picture of the display (CONFIG.CONTROLLER_PREVIEW); a click opens it in a new tab. Switched off, its
+            place stays empty. */}
+        <Show when={controllerPreview()} fallback={<div class="rs-4 cs-5" />}>
+          <div id="preview" class="rs-4 cs-5">
+            <a href="/view" target="_blank" rel="noopener" title="ANZEIGE IN NEUEM TAB ÖFFNEN">
+              <iframe src="/view" title="Live-Vorschau der Anzeige" tabindex="-1" />
+            </a>
+          </div>
+        </Show>
+        {/* only the buttons with a sound (SOUNDBOARD-EINSTELLUNGEN, config.json); a second click stops the sound */}
         <div id="soundboard" class="rs-4 cs-4">
-          <Index each={soundboard()}>
-            {(slot, i) => (
+          <For
+            each={m.visibleSoundboardSlots(soundboard())}
+            fallback={
+              <div class="soundboard-empty">
+                <span class="hint">KEINE SOUNDS BELEGT</span>
+                <NonFocusableButton onClick={() => openSoundboardSettings()} label="SOUNDBOARD-EINSTELLUNGEN" />
+              </div>
+            }
+          >
+            {(i) => (
               <NonFocusableButton
                 class={'fs-1-5' + (playingSounds().includes(i) ? ' playing' : '')}
-                disabled={!slot().sound}
-                title={slot().sound ?? ''}
+                title={soundboard()[i].sound}
                 onClick={() => toggleSound(i)}
-                label={m.getSoundLabel(slot())}
+                label={m.getSoundLabel(soundboard()[i])}
               />
             )}
-          </Index>
+          </For>
         </div>
       </div>
       {/* outside #main like the dialogs, in the same colors (panel styled like a dialog) */}
@@ -1289,23 +1275,27 @@ export function Controller() {
             href="#"
             onClick={() =>
               openControllerSettingsDialog(
-                { background: controllerBackgroundColor(), text: controllerTextColor(), swapped: controllerSwapped() },
+                {
+                  background: controllerBackgroundColor(),
+                  text: controllerTextColor(),
+                  swapped: controllerSwapped(),
+                  preview: controllerPreview(),
+                },
                 (settings) => {
                   setControllerBackgroundColor(settings.background);
                   setControllerTextColor(settings.text);
                   setControllerSwapped(settings.swapped);
+                  setControllerPreview(settings.preview);
                 },
               )
             }
           >
             CONTROLLER-EINSTELLUNGEN
           </a>
-          <a
-            href="#"
-            onClick={() =>
-              openSoundboardSettingsDialog(soundboard(), availableSounds, uploadSound, deleteSound, setSoundboard)
-            }
-          >
+          <a href="#" onClick={() => openSponsorSettings()}>
+            SPONSOREN-EINSTELLUNGEN
+          </a>
+          <a href="#" onClick={() => openSoundboardSettings()}>
             SOUNDBOARD-EINSTELLUNGEN
           </a>
           <a href="#" onClick={() => openSettingsDialog()}>
@@ -1344,6 +1334,7 @@ export function Controller() {
         <PeriodSelectDialog />
         <GameSettingsDialog />
         <SoundboardSettingsDialog />
+        <SponsorSettingsDialog />
         <ConfirmDialog />
       </div>
       <style>{`/* Panels instead of 1px lines: gaps, rounded corners and surfaces mixed from the controller's text color
@@ -1381,6 +1372,7 @@ export function Controller() {
 #timeout-clock,
 #buzzer,
 #sponsors,
+#preview,
 #soundboard {
   background: var(--surface);
   border-radius: var(--radius);
@@ -1452,19 +1444,11 @@ export function Controller() {
   background: var(--neutral-active);
 }
 
-/* soundboard: buttons without a sound disabled and faint, a playing sound green (click again to stop);
-   sponsors: the upload button is disabled while an upload runs */
-#soundboard button:disabled,
-#soundboard button:disabled:hover,
-#sponsors button:disabled,
-#sponsors button:disabled:hover {
-  opacity: 0.4;
-  background: var(--neutral);
-  cursor: default;
-}
-
+/* green while playing (click again to stop): soundboard buttons, the sponsor button */
 #soundboard button.playing,
-#soundboard button.playing:hover {
+#soundboard button.playing:hover,
+#sponsors button.playing,
+#sponsors button.playing:hover {
   background: var(--positive);
   color: var(--on-color);
 }
@@ -1500,22 +1484,75 @@ export function Controller() {
   gap: var(--gap) 0;
 }
 
+/* label, start/stop button, label, sponsor of the day */
 #sponsors {
   display: grid;
-  grid-template-columns: 1fr 11fr;
-  grid-template-rows: repeat(12, 1fr);
-  grid-auto-flow: column;
-}
-
-#sponsors-list {
+  grid-template-columns: 1fr;
+  grid-template-rows: auto 2fr auto 3fr;
   min-height: 0;
-  overflow-y: auto;
 }
 
+#sponsors .sponsor-of-the-day {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 0;
+  overflow: hidden;
+}
+
+#sponsors .sponsor-of-the-day img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+
+#preview {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 0;
+  min-width: 0;
+  container-type: size;
+}
+
+/* as large as possible in 16:9 (the shape of the TV), the view inside scales with the iframe (vw/vh) */
+#preview a {
+  display: block;
+  width: min(100cqw, calc(100cqh * 16 / 9));
+  aspect-ratio: 16 / 9;
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+#preview iframe {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  /* clicks go to the link around it (opens /view), the iframe never takes the focus (spacebar) */
+  pointer-events: none;
+}
+
+/* only the buttons with a sound, filled from the top: fixed rows, so few buttons stay small */
 #soundboard {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   grid-template-rows: repeat(2, 1fr);
+  min-height: 0;
+}
+
+#soundboard .soundboard-empty {
+  grid-column: 1 / -1;
+  grid-row: 1 / -1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+#soundboard .soundboard-empty button {
+  padding: 8px 16px;
 }
 
 .points-container {
@@ -1674,40 +1711,6 @@ export function Controller() {
 #menu #menu-reset:hover {
   background: var(--negative);
   color: var(--on-color);
-}
-
-#sponsors-list .loading-container {
-  display: grid;
-  grid-template-columns: 50px 1fr;
-  grid-template-rows: 50px;
-  gap: 16px;
-  height: 50px;
-  padding: 8px;
-}
-
-#sponsors-list div {
-  display: grid;
-  padding: 8px;
-  grid-template-columns: 50px 1fr 50px 50px;
-  grid-template-rows: 36px;
-  column-gap: 16px;
-  align-items: center;
-}
-
-#sponsors-list div img {
-  grid-row: 1;
-  grid-column: 1;
-  max-height: 100%;
-  max-width: 100%;
-}
-
-#sponsors-search {
-  min-height: 0;
-}
-
-#sponsors-list .hint {
-  margin: 0;
-  padding: 8px;
 }
 
 input {
