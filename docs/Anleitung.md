@@ -17,7 +17,7 @@ und Entwicklung stehen in der [README](../README.md).
       - [Gameclock](#gameclock)
       - [Ballbesitzanzeigender Pfeil](#ballbesitzanzeigender-pfeil)
       - [Periode](#periode)
-      - [Timeout-Uhr](#timeout-uhr)
+      - [Vorzeitig beenden](#vorzeitig-beenden)
       - [Buzzer](#buzzer)
     - [Sponsoren](#sponsoren)
     - [Live-Vorschau](#live-vorschau)
@@ -117,8 +117,8 @@ Das Interface des Controllers ist in 6 Bereiche aufgeteilt:
 - [Heimteam](#interface-für-heim---gastteam) ([Name](#name), [Logo](#logo), [Punkte](#punkte), [Fouls](#fouls),
   [Timeouts](#timeouts))
 - [Zeitmanagement](#zeitmanagement) ([Gameclock](#gameclock),
-  [ballbesitzanzeigender Pfeil](#ballbesitzanzeigender-pfeil), [Periode](#periode), [Timeout-Uhr](#timeout-uhr),
-  [Buzzer](#buzzer))
+  [ballbesitzanzeigender Pfeil](#ballbesitzanzeigender-pfeil), [Periode](#periode),
+  [Vorzeitig beenden](#vorzeitig-beenden), [Buzzer](#buzzer))
 - [Gastteam](#interface-für-heim---gastteam) ([Name](#name), [Logo](#logo), [Punkte](#punkte), [Fouls](#fouls),
   [Timeouts](#timeouts))
 - [Sponsoren](#sponsoren) (Logos der Sponsoren, die z.B. während Pausen auf der Anzeige durchlaufen können, und der
@@ -161,7 +161,10 @@ festgelegt (Standard: jede Periode, aber nicht in Verlängerungen).
 Die Timeouts werden über zwei Möglichkeiten gemanaged:
 
 - `TIMEOUT`-Knopf: Durch klicken auf diesen Knopf wird ein Timeout für das entsprechende Team gestartet. Das Starten
-  eines Timeouts ist nur bei stehender Gameclock möglich und wenn momentan kein anderes Timeout läuft.
+  eines Timeouts ist nur bei stehender Gameclock möglich. Während das Timeout läuft, zeigt der Knopf grün die
+  verbleibenden Sekunden der 60 Sekunden an; bei 10 Sekunden und bei 0 Sekunden ertönt automatisch ein Buzzer. Solange
+  ein Timeout läuft, sind beide `TIMEOUT`-Knöpfe gesperrt. Hat ein Team keine Timeouts mehr, ist sein Knopf ausgegraut.
+  Ein laufendes Timeout lässt sich mit [Vorzeitig beenden](#vorzeitig-beenden) abbrechen.
 - Für eine manuelle Anpassung der Anzahl der Timeouts kann auf die Anzeige der verbleibenden Timeouts geklickt werden
   und im sich öffnenden Dialog die entsprechende Zahl eingetragen werden.
 
@@ -229,13 +232,18 @@ Periode ein und schließt den Dialog.
 
 ![Periodenauswahl](img/anleitung_img/period_dialog.png)
 
-#### Timeout-Uhr
+#### Vorzeitig beenden
 
-Die Anzeige der Timeout Uhr steht standardmäßig auf `00`. Wird ein Timeout gestartet, laufen hier die 60 Sekunden des
-Timeouts ab. Bei 10 Sekunden und bei 0 Sekunden ertönt automatisch ein Buzzer.
+Der Knopf unter der Periode beendet, was gerade läuft. Seine Beschriftung zeigt, was das ist:
 
-Sollte das Timeout abgebrochen werden müssen, kann auf den Knopf mit dem "Stop"-Symbol unter der Timeout-Uhr geklickt
-werden. **ACHTUNG:** Dies führt nicht dazu, dass ein ggf. gestartetes Timeout wieder gut geschrieben wird!
+- `⏭ TIMEOUT`: beendet ein laufendes [Timeout](#timeouts) sofort. **ACHTUNG:** Das Timeout wird dabei nicht wieder gut
+  geschrieben!
+- `⏭ PAUSE`: beendet nach einer Sicherheitsabfrage die Pause (auch in den 3 Sekunden zwischen Periodenende und Start der
+  Pause) und stellt die nächste Periode ein, wie wenn die Pause abgelaufen wäre (Spielzeit, Timeouts, Fouls), aber ohne
+  Buzzer. Die Gameclock steht danach.
+- `⏭ PREGAME`: genauso für den PREGAME Countdown, danach ist die erste Periode eingestellt.
+
+Läuft ein Timeout während einer Pause, wird zuerst das Timeout beendet. Während der Spielzeit ist der Knopf ausgegraut.
 
 #### Buzzer
 

@@ -66,9 +66,12 @@ export function Controller() {
   }
   // the 3 s between the end of a period and the start of its pause (gameClockTick, CLOCK_END.START_PAUSE)
   let pauseStartTimeout = null;
+  // signal next to it for the "end early" button (pause can be ended already in these 3 s)
+  let [pauseStarting, setPauseStarting] = createSignal(false);
   function cancelPauseStart() {
     clearTimeout(pauseStartTimeout);
     pauseStartTimeout = null;
+    setPauseStarting(false);
   }
   /**
    * The clock runs, or the pause after a period is about to start: clock, period and game must not be changed by hand
@@ -91,6 +94,8 @@ export function Controller() {
     action: m.ACTIONS.TIME.TIMEOUT.SET,
   });
   let timeoutClockIntervall = null;
+  // 'home' | 'away' while that team's timeout runs (its TIMEOUT button shows the time), otherwise null
+  let [timeoutTeam, setTimeoutTeam] = createSignal(null);
   let [isCurrentlyPause, setIsCurrentlyPause] = createSignal(true);
   let [gameSettings, setGameSettings] = createSignal(g.DEFAULT_SETTINGS, {
     equals: (a, b) => JSON.stringify(a) === JSON.stringify(b),
@@ -651,37 +656,76 @@ export function Controller() {
     }
   }
 
+  /** Stops the timeout clock at 0 (end early, reset); the timeout taken is not given back. */
   function stopTimeoutClock() {
     timeoutClockIntervall = clearInterval(timeoutClockIntervall);
+    setTimeoutTeam(null);
     setTimeoutClockTime({ timer: 0, action: m.ACTIONS.TIME.TIMEOUT.SET });
   }
 
-  /**
-   * @param {string} team 'Heim' or 'Gast' (for the last-timeout warning)
-   */
-  function startTimeout(team, getTOL, setTOL) {
+  /** @param {typeof TEAMS.home} team */
+  function startTimeout(team) {
     if (gameClockIntervall) {
       openAlertDialog('GAMECLOCK LÄUFT NOCH', 'Timeouts können nur bei stehender Gameclock gestartet werden.');
       return;
     }
-    if (timeoutClockIntervall) {
-      openAlertDialog('TIMEOUT LÄUFT NOCH', 'Timeouts können nicht während eines anderen Timeouts gestartet werden.');
+    // the buttons are disabled then; just in case
+    if (timeoutClockIntervall || team.tol() === 0) {
       return;
     }
-    if (getTOL() === 0) {
-      return;
-    }
-    setTOL(getTOL() - 1);
+    team.setTol(team.tol() - 1);
     // only warn when a team takes its last timeout, not when TOL is set to 0 (settings, new period, manual input)
-    if (getTOL() === 0) {
+    if (team.tol() === 0) {
       openAlertDialog(
-        'LETZTES TIMEOUT ' + team.toUpperCase(),
-        `Dies ist das letzte Timeout der ${team}-Mannschaft in diesem Spielabschnitt!`,
+        'LETZTES TIMEOUT ' + team.timeoutName.toUpperCase(),
+        `Dies ist das letzte Timeout der ${team.timeoutName}-Mannschaft in diesem Spielabschnitt!`,
       );
     }
 
+    setTimeoutTeam(team.key);
     setTimeoutClockTime({ timer: m.seconds(60), action: m.ACTIONS.TIME.TIMEOUT.START });
     timeoutClockIntervall = setInterval(timeoutClockTick, 100);
+  }
+
+  /** What the "end early" button ends now (c.getEarlyEnd): a timeout, the pause, PREGAME or nothing (null). */
+  function earlyEnd() {
+    return c.getEarlyEnd({
+      timeoutRunning: timeoutTeam() !== null,
+      period: period(),
+      isPause: isCurrentlyPause(),
+      pauseStarting: pauseStarting(),
+    });
+  }
+
+  /**
+   * Ends a running timeout (right away), or the pause / PREGAME (after a confirm): the next period is set up as if the
+   * clock had run out, but without buzzer and with the clock stopped.
+   */
+  function endEarly() {
+    switch (earlyEnd()) {
+      case c.EARLY_END.TIMEOUT:
+        stopTimeoutClock();
+        break;
+      case c.EARLY_END.PAUSE:
+      case c.EARLY_END.PREGAME:
+        openConfirmDialog(
+          (earlyEnd() === c.EARLY_END.PAUSE ? 'PAUSE' : 'PREGAME') +
+            ' BEENDEN UND ' +
+            g.getPeriodDisplay(gameSettings(), c.getNextPeriodState(getGameState(), gameSettings()).period) +
+            ' EINSTELLEN?',
+          () => {
+            // the state may have changed while the dialog was open (pause ran out, timeout started)
+            if (earlyEnd() !== c.EARLY_END.PAUSE && earlyEnd() !== c.EARLY_END.PREGAME) {
+              return;
+            }
+            cancelPauseStart();
+            setGameClockIntervall(clearInterval(gameClockIntervall));
+            startNextPeriod();
+          },
+          '',
+        );
+        break;
+    }
   }
 
   function sendValue(action, value) {
@@ -821,8 +865,10 @@ export function Controller() {
     setGameClockIntervall(clearInterval(gameClockIntervall));
     switch (result.end) {
       case c.CLOCK_END.START_PAUSE:
+        setPauseStarting(true);
         pauseStartTimeout = setTimeout(() => {
           pauseStartTimeout = null;
+          setPauseStarting(false);
           setGameClockTime({ timer: result.pauseTimer, action: m.ACTIONS.TIME.GAMECLOCK.START });
           setGameClockIntervall(setInterval(gameClockTick, 100));
           setIsCurrentlyPause(true);
@@ -858,6 +904,7 @@ export function Controller() {
 
     if (result.end) {
       timeoutClockIntervall = clearInterval(timeoutClockIntervall);
+      setTimeoutTeam(null);
       setTimeoutClockTime({ timer: 0 });
       return;
     }
@@ -928,8 +975,7 @@ export function Controller() {
 
     setPosessionArrow('');
 
-    timeoutClockIntervall = clearInterval(timeoutClockIntervall);
-    setTimeoutClockTime({ timer: 0, action: m.ACTIONS.TIME.TIMEOUT.SET });
+    stopTimeoutClock();
     cancelPauseStart();
     setGameClockIntervall(clearInterval(gameClockIntervall));
     setGameClockTime({ timer: gameSettings().pregameClock, action: m.ACTIONS.TIME.GAMECLOCK.SET });
@@ -1044,12 +1090,28 @@ export function Controller() {
         <span class="center rs-4 cs-6 tile-label">FOULS</span>
       </div>
     );
+    // while this team's timeout runs, its button shows the remaining time; disabled during any timeout and at TOL 0
+    const timeoutRunning = () => timeoutTeam() === t().key;
     const tol = (
       <div class="TOL-container r-1 cs-3">
         <NonFocusableButton
-          class="btn btn-primary timer rs-12 cs-6 fs-1-5"
-          onClick={() => (t().tol() > 0 ? startTimeout(t().timeoutName, t().tol, t().setTol) : {})}
-          label="TIMEOUT"
+          class={'btn btn-primary timeout-button rs-12 cs-6' + (timeoutRunning() ? ' running' : '')}
+          disabled={timeoutTeam() !== null || t().tol() === 0}
+          title={
+            timeoutRunning() ? 'TIMEOUT LÄUFT (BEENDEN IN DER MITTE)' : t().tol() === 0 ? 'KEINE TIMEOUTS MEHR' : ''
+          }
+          onClick={() => startTimeout(t())}
+          label={
+            <Show when={timeoutRunning()} fallback={<span class="fs-1-5">TIMEOUT</span>}>
+              <span class="digital-clock-font fs-3">
+                {m.getTimeToDisplay(timeoutClockTime().timer, {
+                  displayMinutes: false,
+                  displayTenthSeconds: false,
+                  displayNull: true,
+                })}
+              </span>
+            </Show>
+          }
         />
         <span
           class="display center fs-5 rs-8 cs-6 pointer"
@@ -1176,16 +1238,16 @@ export function Controller() {
               </Show>
             </span>
           </div>
-          <div id="timeout-clock" class="rs-3 cs-12">
-            <span class="center r-1 c-1 tile-label">TIMEOUT CLOCK</span>
-            <span class="display center fs-3 digital-clock-font r-2 c-1">
-              {m.getTimeToDisplay(timeoutClockTime().timer, {
-                displayMinutes: false,
-                displayTenthSeconds: false,
-                displayNull: true,
-              })}
-            </span>
-            <NonFocusableButton class="fs-2 r-3 c-1" onClick={() => stopTimeoutClock()} label="&#x23F9;" />
+          {/* ends a running timeout, otherwise the pause or PREGAME; the timeout clock itself is in the TIMEOUT button */}
+          <div id="early-end" class="rs-3 cs-12">
+            <span class="center tile-label">VORZEITIG BEENDEN</span>
+            <NonFocusableButton
+              class="fs-1-5"
+              disabled={earlyEnd() === null}
+              title={earlyEnd() === null ? 'NUR WÄHREND TIMEOUTS, PAUSEN UND IM PREGAME' : ''}
+              onClick={() => endEarly()}
+              label={'\u23ED ' + (earlyEnd() ?? 'PAUSE')}
+            />
           </div>
           <div id="buzzer" class="rs-3 cs-12">
             <span class="center r-1 cs-3 tile-label">BUZZER</span>
@@ -1394,7 +1456,7 @@ export function Controller() {
 .TOL-container,
 #game-clock,
 #period,
-#timeout-clock,
+#early-end,
 #buzzer,
 #sponsors,
 #preview,
@@ -1469,12 +1531,35 @@ export function Controller() {
   background: var(--neutral-active);
 }
 
-/* the sponsor button is disabled in PREGAME (the display shows the sponsors on its own) */
+/* the sponsor button is disabled in PREGAME (the display shows the sponsors on its own), the end-early button when
+   there is nothing to end */
 #sponsors button:disabled,
-#sponsors button:disabled:hover {
+#sponsors button:disabled:hover,
+#early-end button:disabled,
+#early-end button:disabled:hover {
   opacity: 0.4;
   background: var(--neutral);
   cursor: default;
+}
+
+/* TIMEOUT button: grayed out at TOL 0 and during another team's timeout; while its own timeout runs, it shows the
+   time in green and pulses */
+.timeout-button:disabled {
+  opacity: 0.4;
+}
+
+.timeout-button.running:disabled {
+  opacity: 1;
+  background: var(--positive);
+  border-color: var(--positive);
+  color: var(--on-color);
+  animation: timeout-pulse 2s ease-in-out infinite;
+}
+
+@keyframes timeout-pulse {
+  50% {
+    filter: brightness(1.15);
+  }
 }
 
 /* green while playing (click again to stop): soundboard buttons, the sponsor button */
@@ -1643,10 +1728,10 @@ export function Controller() {
   grid-template-rows: 1fr 3fr;
 }
 
-#timeout-clock {
+#early-end {
   display: grid;
   grid-template-columns: 1fr;
-  grid-template-rows: 1fr 2.5fr 1.5fr;
+  grid-template-rows: 1fr 2fr;
 }
 
 #buzzer {

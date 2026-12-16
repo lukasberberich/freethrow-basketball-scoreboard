@@ -171,9 +171,9 @@ server in `app/`) and the compound `Launch Node + Front`, which starts both.
 tag creates a GitHub Release with `scoreboard-win-x64.zip` and `scoreboard-linux-x64.tar.gz`; a manual run
 (`workflow_dispatch`) only uploads them as a workflow artifact (30 days). The release notes come from
 [scripts/release-notes.sh](scripts/release-notes.sh): the annotated tag's message (signature stripped), then
-`## Changes in Detail` with the commit subjects since the previous `v*` tag (checkout uses `fetch-depth: 0`, and the
-tag is fetched again so it stays annotated). Tag with `git tag -a vX.Y.Z --cleanup=verbatim -F notes.md`: without
-`verbatim` Git strips lines starting with `#` (Markdown headings).
+`## Changes in Detail` with the commit subjects since the previous `v*` tag (checkout uses `fetch-depth: 0`, and the tag
+is fetched again so it stays annotated). Tag with `git tag -a vX.Y.Z --cleanup=verbatim -F notes.md`: without `verbatim`
+Git strips lines starting with `#` (Markdown headings).
 
 All server paths come from `resolvePaths()` in [app/server/paths.js](app/server/paths.js) (tested in `paths.test.js`).
 When packaged (`require('node:sea').isSea()`), `dataDir` is the executable's folder (so `db/`, `uploads/` and
@@ -331,6 +331,11 @@ answers with an existing write action). When you add or rename an action, change
   - `warnBuzzerAt`: short buzzer this long (tenths of a second) before a pause ends; `null` = none. `tolCap`: caps TOL
     while the period is running.
   - short buzzer at 10 s of a timeout; mid buzzer at the end of a timeout.
+  - The timeout clock has no tile of its own: the running timeout's team (`timeoutTeam` signal) shows the time in its
+    `TIMEOUT` button; both buttons are disabled during a timeout, a team's also at TOL 0.
+  - `#early-end` (`VORZEITIG BEENDEN`): `c.getEarlyEnd` decides what it ends: a running timeout (right away, TOL not
+    given back), else the pause (also in the 3 s before it, signal `pauseStarting`) or PREGAME (after a confirm:
+    `startNextPeriod()` with the clock stopped, no buzzer).
 - Received `TIME.GAMECLOCK.*` (READ reply on load, or a second open controller) only make the **local** clock follow
   (`START` starts the local interval, `SET`/`PAUSE` stop it) and must **never be sent back** (no `action` on the
   signal). Re-sending made two open controllers bounce `START` endlessly, so the clock could not be paused.

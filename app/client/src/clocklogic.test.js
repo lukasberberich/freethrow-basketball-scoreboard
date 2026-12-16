@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
   CLOCK_END,
+  EARLY_END,
   TIMEOUT_WARN_AT,
   canStartOvertime,
   gameClockTick,
+  getEarlyEnd,
   getNextPeriodState,
   timeoutClockTick,
 } from './clocklogic.js';
@@ -409,5 +411,29 @@ describe('full game', () => {
     expect(events.at(-1)).toBe('period 8: GAME_OVER');
     // warning buzzer in every pause (30 s), incl. halftime
     expect(events.filter((e) => e.includes('short buzzer'))).toHaveLength(7);
+  });
+});
+
+describe('getEarlyEnd', () => {
+  const base = { timeoutRunning: false, period: 2, isPause: false, pauseStarting: false };
+
+  it('ends a running timeout first, also during a pause', () => {
+    expect(getEarlyEnd({ ...base, timeoutRunning: true })).toBe(EARLY_END.TIMEOUT);
+    expect(getEarlyEnd({ ...base, timeoutRunning: true, isPause: true })).toBe(EARLY_END.TIMEOUT);
+    expect(getEarlyEnd({ ...base, timeoutRunning: true, period: 0 })).toBe(EARLY_END.TIMEOUT);
+  });
+
+  it('ends the pause, also in the 3 s before it starts', () => {
+    expect(getEarlyEnd({ ...base, isPause: true })).toBe(EARLY_END.PAUSE);
+    expect(getEarlyEnd({ ...base, pauseStarting: true })).toBe(EARLY_END.PAUSE);
+  });
+
+  it('ends PREGAME (period 0), even if the pause flag is wrong', () => {
+    expect(getEarlyEnd({ ...base, period: 0, isPause: true })).toBe(EARLY_END.PREGAME);
+    expect(getEarlyEnd({ ...base, period: 0, isPause: false })).toBe(EARLY_END.PREGAME);
+  });
+
+  it('has nothing to end during game time', () => {
+    expect(getEarlyEnd(base)).toBe(null);
   });
 });

@@ -165,3 +165,30 @@ export function canStartOvertime(state, settings) {
     state.homePoints === state.awayPoints
   );
 }
+
+/** What the "end early" button ends (getEarlyEnd). */
+export const EARLY_END = {
+  TIMEOUT: 'TIMEOUT',
+  PAUSE: 'PAUSE',
+  PREGAME: 'PREGAME',
+};
+
+/**
+ * What the "end early" button would end now: a running timeout first, otherwise the pause (also while the clock is
+ * stopped, and in the 3 s before it starts) or the PREGAME countdown. `null` = nothing to end (button disabled).
+ *
+ * @param {{ timeoutRunning: boolean; period: number; isPause: boolean; pauseStarting: boolean }} state
+ * @returns {string | null} an EARLY_END value
+ */
+export function getEarlyEnd({ timeoutRunning, period, isPause, pauseStarting }) {
+  if (timeoutRunning) {
+    return EARLY_END.TIMEOUT;
+  }
+  if (period === 0) {
+    return EARLY_END.PREGAME;
+  }
+  if (isPause || pauseStarting) {
+    return EARLY_END.PAUSE;
+  }
+  return null;
+}
