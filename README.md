@@ -79,12 +79,13 @@ node app/server/main.js         # http://localhost:3000/controller
 
 | Option                | Wirkung                                                                                                                   |
 | --------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `--port <n>`          | Port für Seiten und WebSocket statt 3000, z.B. `--port 80` für Adressen ohne Port (Linux: unter 1024 nur mit Rechten)     |
 | `--host`              | lauscht auf `0.0.0.0` statt `127.0.0.1`, damit andere Geräte (z.B. ein Streaming-PC) `/view` oder `/stream` öffnen können |
 | `--open`              | öffnet nach dem Start Controller und Anzeige im Standard-Browser                                                          |
 | `--dev`               | ausführliches Logging, liefert `app/client/public` statt `app/dist` aus (für den Vite-Dev-Server)                         |
 | `--data-dir <ordner>` | legt `db/`, `uploads/` und `config.json` in diesen Ordner statt nach `data/` (z.B. für Tests)                             |
 
-Der Server nutzt Port **3000** (HTTP) und **8080** (WebSocket).
+Der Server nutzt nur Port **3000** (Seiten und WebSocket unter `/ws`).
 
 Die Laufzeitdaten (`db/`, `uploads/`, `config.json`) liegen im Ordner `data/`. Er ist nicht im Repo (`.gitignore`) und
 bleibt bei einem Update erhalten:
@@ -133,7 +134,7 @@ workflow_ (Dateien 30 Tage am Lauf verfügbar).
 Das Scoreboard ist für den Betrieb in einem **vertrauenswürdigen lokalen Netzwerk** gedacht. Es gibt keine Anmeldung:
 Wer den Server erreicht, kann den Spielstand ändern und Dateien hochladen. Ohne `--host` ist der Server nur auf dem
 eigenen Rechner erreichbar. Die portable Version startet mit `--host` und ist damit im ganzen Netzwerk erreichbar. Sie
-daher nicht in offenen WLANs (z.B. Gäste-WLAN der Halle) betreiben, oder die Ports 3000 und 8080 in der Firewall nur für
+daher nicht in offenen WLANs (z.B. Gäste-WLAN der Halle) betreiben, oder Port 3000 in der Firewall nur für
 vertrauenswürdige Geräte freigeben.
 
 ## Technik

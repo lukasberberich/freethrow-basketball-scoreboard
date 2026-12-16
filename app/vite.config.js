@@ -4,6 +4,7 @@ import { defineConfig } from 'vite';
 import solidPlugin from 'vite-plugin-solid';
 import { markdownHtml } from './markdown.js';
 import { getReleaseVersion } from './version.js';
+import { WEBSOCKET_PATH } from './shared/websocket.js';
 // import devtools from 'solid-devtools/vite';
 
 const appDir = fileURLToPath(new URL('.', import.meta.url));
@@ -33,10 +34,13 @@ export default defineConfig({
     fs: {
       allow: [appDir, fileURLToPath(new URL('../docs', import.meta.url))],
     },
-    // Uploads live in data/uploads, which only the Node server serves.
-    // 127.0.0.1, not localhost: the Node server binds IPv4 only.
+    // Uploads live in data/uploads, which only the Node server serves; the WebSocket runs on the Node server too.
+    // 127.0.0.1, not localhost: the Node server binds IPv4 only. 3000 = its default port (DEFAULT_PORT).
     proxy: {
       '^/(logos|sponsors|backgrounds|sounds)/': 'http://127.0.0.1:3000',
+      // changeOrigin must stay false: the server only accepts the WebSocket if the Host header (localhost:4200) matches
+      // the page's Origin (server/security.js)
+      [WEBSOCKET_PATH]: { target: 'ws://127.0.0.1:3000', ws: true, changeOrigin: false },
     },
   },
   build: {

@@ -12,7 +12,7 @@
   // "features": {},
 
   // Use 'forwardPorts' to make a list of ports inside the container available locally.
-  "forwardPorts": [3000, 8080, 4200],
+  "forwardPorts": [3000, 4200],
   "remoteEnv": {
     "SSH_AUTH_SOCK": null
   },

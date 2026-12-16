@@ -10,6 +10,7 @@ import { WebSocketServer, WebSocket } from 'ws';
 import { ACTIONS, READ_ACTIONS, GAMETIME_DB_KEY } from '../shared/actions.js';
 import { resolvePaths } from './paths.js';
 import { getOpenCommand, getStartOptions, START_PAGES } from './startup.js';
+import { WEBSOCKET_PATH } from '../shared/websocket.js';
 import { isAllowedOrigin } from './security.js';
 import { safeFileName } from '../shared/filenames.js';
 import { isHexColor } from '../shared/colors.js';
@@ -27,9 +28,9 @@ import {
 } from './uploads.js';
 import { emptySoundboard, normalizeSoundboard, soundboardAfterDelete } from '../shared/soundboard.js';
 
-// --dev, --host, --open, --data-dir (startup.js). Packaged = Node SEA, see scripts/package.js: always --host --open.
+// --dev, --host, --open, --port, --data-dir (startup.js). Packaged = Node SEA, see scripts/package.js: always --host --open.
 const isPackaged = isSea();
-const { isDevMode, host: broadcastInNetwork, openBrowser, dataDir: dataDirOption } = readStartOptions();
+const { isDevMode, host: broadcastInNetwork, openBrowser, port, dataDir: dataDirOption } = readStartOptions();
 
 // Folders and files, independent of the working directory (see paths.js).
 const { staticDir, uploadDir, dbDir, configPath } = resolvePaths({
@@ -219,7 +220,6 @@ function toDBValue(value) {
 }
 
 const hostname = broadcastInNetwork ? '0.0.0.0' : '127.0.0.1';
-const port = 3000;
 
 // Upload folders: served and listed only from uploadDir, nothing of them is bundled in staticDir (without a logo the
 // clients show a basketball SVG). Every other path is served only from staticDir.
@@ -294,11 +294,12 @@ function openInBrowser(url) {
   }
 }
 
-// Only the scoreboard's own pages may connect, not any website open in a browser on this machine (security.js).
-// 3000 = this server, 4200 = Vite dev server.
+// The WebSocket shares the HTTP server's port, under WEBSOCKET_PATH (shared/websocket.js).
+// Only the scoreboard's own pages may connect, not any website open in a browser on this machine (security.js):
+// port = this server, 4200 = Vite dev server (proxies WEBSOCKET_PATH here, keeping the Host header).
 const wss = new WebSocketServer({
-  host: broadcastInNetwork ? '0.0.0.0' : '127.0.0.1',
-  port: 8080,
+  server,
+  path: WEBSOCKET_PATH,
   verifyClient: ({ origin, req }) => {
     const allowed = isAllowedOrigin(origin, req.headers.host, { ports: [port, 4200], machineName: os.hostname() });
     if (!allowed) {

@@ -25,17 +25,17 @@ case for dialogs and alerts).
 Everything the program itself needs lives in [app/](app/); everything around it (docs, packaging, CI, editor config)
 stays outside.
 
-| Path                       | Contents                                                                                                         |
-| -------------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| [app/](app/)               | The program: one npm package (`package.json`, `vite.config.js`, `jsconfig.json`) for server and client           |
-| [app/server/](app/server/) | Node server (`main.js`, `paths.js`, `security.js`, `uploads.js`)                                                 |
-| [app/shared/](app/shared/) | Code used by server and client: `actions.js` (WebSocket action names), `soundboard.js`, `filenames.js`           |
-| [app/client/](app/client/) | Vite root: `index.html`, `src/`, `public/` (bundled assets: buzzers, fonts, icons, favicon)                      |
-| `app/dist/`                | Built client (git-ignored, emptied by every `vite build`)                                                        |
-| `data/`                    | Runtime data, git-ignored: `db/`, `uploads/`, `config.json`                                                      |
-| [docs/](docs/)             | `Anleitung.md` (manual), `img/` (screenshots, logo)                                                              |
-| [scripts/](scripts/)       | `package.js` (portable build), `build-manual-page.mjs` (GitHub Pages), `generate-buzzer.mjs`, `release-notes.sh` |
-| `build/`, `release/`       | Packaging output (git-ignored)                                                                                   |
+| Path                       | Contents                                                                                                               |
+| -------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| [app/](app/)               | The program: one npm package (`package.json`, `vite.config.js`, `jsconfig.json`) for server and client                 |
+| [app/server/](app/server/) | Node server (`main.js`, `paths.js`, `security.js`, `uploads.js`)                                                       |
+| [app/shared/](app/shared/) | Code used by server and client: `actions.js` (WebSocket action names), `websocket.js`, `soundboard.js`, `filenames.js` |
+| [app/client/](app/client/) | Vite root: `index.html`, `src/`, `public/` (bundled assets: buzzers, fonts, icons, favicon)                            |
+| `app/dist/`                | Built client (git-ignored, emptied by every `vite build`)                                                              |
+| `data/`                    | Runtime data, git-ignored: `db/`, `uploads/`, `config.json`                                                            |
+| [docs/](docs/)             | `Anleitung.md` (manual), `img/` (screenshots, logo)                                                                    |
+| [scripts/](scripts/)       | `package.js` (portable build), `build-manual-page.mjs` (GitHub Pages), `generate-buzzer.mjs`, `release-notes.sh`       |
+| `build/`, `release/`       | Packaging output (git-ignored)                                                                                         |
 
 The root `package.json` only holds tooling (esbuild, the `node` binary for packaging) and scripts that delegate to
 `app/`.
@@ -90,7 +90,7 @@ The root `package.json` only holds tooling (esbuild, the `node` binary for packa
 # install
 npm install && npm install --prefix app
 
-# production-like: build the client, then serve app/dist on :3000 (+ WebSocket on :8080)
+# production-like: build the client, then serve app/dist and the WebSocket (/ws) on :3000
 npm run build --prefix app
 node app/server/main.js            # binds 127.0.0.1 (same as `npm start`)
 node app/server/main.js --host     # binds 0.0.0.0 (needed so other devices, e.g. a streaming PC, can open /view or /stream)
@@ -98,19 +98,20 @@ node app/server/main.js --open     # opens /controller and /view in the default 
 
 # development
 node app/server/main.js --dev      # verbose IN/OUT logging; serves app/client/public instead of app/dist (uploads still go to data/uploads)
-npm run dev --prefix app           # Vite dev server on :4200 (serves the app, proxies /logos, /sponsors, /backgrounds to :3000; the Node server is also needed for the WebSocket)
+npm run dev --prefix app           # Vite dev server on :4200 (serves the app, proxies /logos, /sponsors, /backgrounds, /sounds and the WebSocket /ws to :3000, so the Node server must run too)
 # in dev mode open http://localhost:4200/controller — :3000 answers 404 because app/client/public has no index.html
 ```
 
 Flags can be combined (`node app/server/main.js --dev --host`); they are parsed by `getStartOptions()` in
-[app/server/startup.js](app/server/startup.js) (tested in `startup.test.js`). `--data-dir <folder>` (or
-`--data-dir=<folder>`, relative to the working directory) puts `db/`, `uploads/` and `config.json` into that folder
-instead of the default `dataDir` (also when packaged), e.g. a fresh temp folder for tests, so they never touch the real
-`data/`. The packaged executable always behaves like `--host --open` (`--no-open` turns the browser off), so there is no
-start script. Paths are resolved relative to `main.js`, not the working directory: `staticDir` (`app/dist`, with `--dev`
-`app/client/public`) and `dataDir` (= `data/` at the repo root, holds `db/`, `uploads/` and `config.json`). The gym
-laptop runs the portable release (double click on the executable); running from the repo is only for development. The
-devcontainer forwards ports 3000, 8080 and 4200.
+[app/server/startup.js](app/server/startup.js) (tested in `startup.test.js`). `--port <n>` (or `--port=<n>`, default
+`DEFAULT_PORT` = 3000) sets the one port of HTTP and WebSocket, e.g. a free one for tests while a server already runs;
+the Vite proxy always targets 3000. `--data-dir <folder>` (or `--data-dir=<folder>`, relative to the working directory)
+puts `db/`, `uploads/` and `config.json` into that folder instead of the default `dataDir` (also when packaged), e.g. a
+fresh temp folder for tests, so they never touch the real `data/`. The packaged executable always behaves like
+`--host --open` (`--no-open` turns the browser off), so there is no start script. Paths are resolved relative to
+`main.js`, not the working directory: `staticDir` (`app/dist`, with `--dev` `app/client/public`) and `dataDir` (=
+`data/` at the repo root, holds `db/`, `uploads/` and `config.json`). The gym laptop runs the portable release (double
+click on the executable); running from the repo is only for development. The devcontainer forwards ports 3000 and 4200.
 
 [.vscode/launch.json](.vscode/launch.json) has `Launch Node` (`app/server/main.js --dev`), `Launch Front` (Vite dev
 server in `app/`) and the compound `Launch Node + Front`, which starts both.
@@ -152,16 +153,22 @@ and `release/` are git-ignored.
 
 ## Architecture
 
-### Communication: WebSocket on port 8080
+### Communication: WebSocket on the HTTP port, path `/ws`
 
-Every client opens a WebSocket to `ws://<host>:8080` and exchanges JSON messages shaped like
+The WebSocket server is attached to the HTTP server (`new WebSocketServer({ server, path: WEBSOCKET_PATH })`), so there
+is only one port. Every client opens `ws://<host>:<port>/ws`, i.e. host and port of its own page (`getWebSocketUrlFor()`
+in [app/shared/websocket.js](app/shared/websocket.js), tested in `websocket.test.js`; `wss:` on https pages). The Vite
+dev server proxies `/ws` to the Node server on 3000 ([app/vite.config.js](app/vite.config.js), `ws: true`,
+**`changeOrigin: false`**, see below). Other upgrade paths are refused with 400. Messages are JSON shaped like
 `{ action, value, time, filename? }`.
 
 - **Who may connect**: `verifyClient` with `isAllowedOrigin()` ([app/server/security.js](app/server/security.js), tested
-  in `security.test.js`). Browsers send the page's `Origin`; it must have the same host name as the WebSocket's `Host`
-  header, port 3000 (Node server) or 4200 (Vite dev server), and that host name must be `localhost`, an IP address or
-  the machine's name (`os.hostname()`, also `.local`). Otherwise any website open on the laptop could control the
-  scoreboard. No `Origin` (non-browser clients) is allowed. A new port or dev setup must be added there.
+  in `security.test.js`). Browsers send the page's `Origin`; it must have the same host name **and port** as the
+  WebSocket's `Host` header (a missing port is the protocol's default, so `--port 80` works), the port must be the
+  server's (`--port`) or 4200 (Vite dev server), and the host name must be `localhost`, an IP address or the machine's
+  name (`os.hostname()`, also `.local`). Otherwise any website open on the laptop could control the scoreboard. No
+  `Origin` (non-browser clients) is allowed. A proxy in front of the server must keep the `Host` header (Vite:
+  `changeOrigin: false`), otherwise the connection is refused. A new port or dev setup must be added there.
 - **File names from messages** (uploads and deletes) always go through `safeFileName()`
   ([app/shared/filenames.js](app/shared/filenames.js)), never straight into `path.join`: base name only (no path
   traversal out of the upload folders), umlauts → `ae`/`oe`/`ue`/`ss`, everything except `A-Z a-z 0-9 . _ -` → `_`. The
@@ -404,8 +411,8 @@ plugin `markdownHtml()` in [app/markdown.js](app/markdown.js) (tested in `markdo
 
 ## Known gotchas
 
-- All clients connect to `ws://${window.location.hostname}:8080`, i.e. the host the page was loaded from. Opening a page
-  from another device requires starting the server with `--host`. Buzzers and sounds play on the device running the
+- All clients connect to `ws://${window.location.host}/ws`, i.e. the host and port the page was loaded from. Opening a
+  page from another device requires starting the server with `--host`. Buzzers and sounds play on the device running the
   Controller.
 - Never write runtime data into `app/dist` or `app/client/public`: `vite build` empties the first and bundles the
   second. Runtime data belongs in `data/` (`resolvePaths()`).

@@ -5,12 +5,13 @@ export * from '../../shared/soundboard.js';
 export { safeFileName } from '../../shared/filenames.js';
 export { isHexColor } from '../../shared/colors.js';
 import { transliterate } from '../../shared/filenames.js';
+import { getWebSocketUrlFor } from '../../shared/websocket.js';
 
 import { uploadSrc } from './uploads.js';
 
-/** The server's WebSocket, on the host the page was loaded from (see AGENTS.md, "Known gotchas"). */
+/** The server's WebSocket: same host and port as the page, path WEBSOCKET_PATH (shared/websocket.js). */
 export function getWebSocketUrl() {
-  return `ws://${window.location.hostname}:8080`;
+  return getWebSocketUrlFor(window.location);
 }
 
 /**
