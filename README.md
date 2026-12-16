@@ -168,6 +168,7 @@ vertrauenswürdige Geräte freigeben.
 node app/server/main.js --dev      # Server mit ausführlichem Logging
 npm run dev --prefix app           # Vite-Dev-Server, dann http://localhost:4200/controller öffnen
 npm test                           # Tests (Vitest)
+npm run test:e2e --prefix app      # Browsertests (Playwright, Chromium: einmalig `npx playwright install chromium` in app/)
 ```
 
 Das Repo enthält eine Devcontainer-Konfiguration und VS-Code-Startkonfigurationen (`Launch Node + Front`). Hinweise für

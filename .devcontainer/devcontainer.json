@@ -18,7 +18,7 @@
   },
 
   // Use 'postCreateCommand' to run commands after the container is created.
-"postCreateCommand": "sudo chown node:node /home/node/.claude && npm install && npm install --prefix app && npx -y playwright install --with-deps chromium",
+"postCreateCommand": "sudo chown node:node /home/node/.claude && npm install && npm install --prefix app && cd app && npx playwright install --with-deps chromium",
   // Configure tool-specific properties.
   "customizations": {
     "vscode": {

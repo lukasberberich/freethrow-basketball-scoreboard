@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vite';
+import { configDefaults } from 'vitest/config';
 import solidPlugin from 'vite-plugin-solid';
 import { markdownHtml } from './markdown.js';
 import { getReleaseVersion } from './version.js';
@@ -54,5 +55,7 @@ export default defineConfig({
     dir: appDir,
     // logic tests only; vite-plugin-solid would otherwise switch to jsdom (not installed)
     environment: 'node',
+    // browser tests (Playwright, *.spec.js) run with `npm run test:e2e`
+    exclude: [...configDefaults.exclude, 'e2e/**'],
   },
 });

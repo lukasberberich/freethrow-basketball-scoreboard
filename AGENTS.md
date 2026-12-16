@@ -25,17 +25,18 @@ case for dialogs and alerts).
 Everything the program itself needs lives in [app/](app/); everything around it (docs, packaging, CI, editor config)
 stays outside.
 
-| Path                       | Contents                                                                                                               |
-| -------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| [app/](app/)               | The program: one npm package (`package.json`, `vite.config.js`, `jsconfig.json`) for server and client                 |
-| [app/server/](app/server/) | Node server (`main.js`, `paths.js`, `security.js`, `uploads.js`)                                                       |
-| [app/shared/](app/shared/) | Code used by server and client: `actions.js` (WebSocket action names), `websocket.js`, `soundboard.js`, `filenames.js` |
-| [app/client/](app/client/) | Vite root: `index.html`, `src/`, `public/` (bundled assets: buzzers, fonts, icons, favicon)                            |
-| `app/dist/`                | Built client (git-ignored, emptied by every `vite build`)                                                              |
-| `data/`                    | Runtime data, git-ignored: `db/`, `uploads/`, `config.json`                                                            |
-| [docs/](docs/)             | `Anleitung.md` (manual), `img/` (screenshots, logo)                                                                    |
-| [scripts/](scripts/)       | `package.js` (portable build), `build-manual-page.mjs` (GitHub Pages), `generate-buzzer.mjs`, `release-notes.sh`       |
-| `build/`, `release/`       | Packaging output (git-ignored)                                                                                         |
+| Path                       | Contents                                                                                                                       |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| [app/](app/)               | The program: one npm package (`package.json`, `vite.config.js`, `playwright.config.js`, `jsconfig.json`) for server and client |
+| [app/e2e/](app/e2e/)       | Browser tests (Playwright, `*.spec.js`), see "Browser tests"                                                                   |
+| [app/server/](app/server/) | Node server (`main.js`, `paths.js`, `security.js`, `uploads.js`)                                                               |
+| [app/shared/](app/shared/) | Code used by server and client: `actions.js` (WebSocket action names), `websocket.js`, `soundboard.js`, `filenames.js`         |
+| [app/client/](app/client/) | Vite root: `index.html`, `src/`, `public/` (bundled assets: buzzers, fonts, icons, favicon)                                    |
+| `app/dist/`                | Built client (git-ignored, emptied by every `vite build`)                                                                      |
+| `data/`                    | Runtime data, git-ignored: `db/`, `uploads/`, `config.json`                                                                    |
+| [docs/](docs/)             | `Anleitung.md` (manual), `img/` (screenshots, logo)                                                                            |
+| [scripts/](scripts/)       | `package.js` (portable build), `build-manual-page.mjs` (GitHub Pages), `generate-buzzer.mjs`, `release-notes.sh`               |
+| `build/`, `release/`       | Packaging output (git-ignored)                                                                                                 |
 
 The root `package.json` only holds tooling (esbuild, the `node` binary for packaging) and scripts that delegate to
 `app/`.
@@ -74,15 +75,31 @@ The root `package.json` only holds tooling (esbuild, the `node` binary for packa
   [main.test.js](app/client/src/main.test.js)). Run `npm test` (root or `app/`) or `npm run test:watch` in `app/`. Only
   pure functions are tested, the clock and period logic is tested through
   [clocklogic.test.js](app/client/src/clocklogic.test.js) (incl. whole simulated games); the Controller glue itself and
-  the components are not. No linter. The tests are part of the build: `npm run build` in `app/` is
-  `vitest run && vite build`, so a failing test stops the build and `npm run package`.
+  the components are not (in Vitest; see the browser tests below). No linter. The tests are part of the build:
+  `npm run build` in `app/` is `vitest run && vite build`, so a failing test stops the build and `npm run package`.
   [.github/workflows/test.yml](.github/workflows/test.yml) runs them on every push and pull request; the release
   workflow runs them as its own step before packaging.
 - **Add tests with every change, where possible**: new or changed behavior (bug fixes included) gets new or updated
   tests in the matching `*.test.js`. If the logic sits in a component, move it into a pure function in a plain `.js`
   module (as with `clocklogic.js` / `gametime.js`) and test that instead of leaving it untested. Run `npm test` before
   finishing. Where tests are not practical (markup, styling, audio, WebSocket/server code), say so and describe how the
-  change was checked instead.
+  change was checked instead, or add a browser test (below) when the behavior shows in the browser.
+- **Browser tests**: Playwright Test in [app/e2e/](app/e2e/) (`*.spec.js`, excluded from Vitest), config
+  [app/playwright.config.js](app/playwright.config.js), Chromium only. Run `npm run test:e2e` in `app/` (not part of
+  `npm test` / `npm run build`; CI runs them as the `e2e` job of test.yml, with the HTML report and traces as artifact
+  on failure). `global-setup.js` builds the client into `app/dist` once per run (`E2E_SKIP_BUILD=1` skips that when only
+  tests changed). Import `test` / `expect` from [e2e/fixtures.js](app/e2e/fixtures.js), not from `@playwright/test`:
+  - every test gets its **own server** (`scoreboard` fixture: `app/server/main.js --port <free> --data-dir <temp>`), so
+    each test starts with a new game, no uploads and default config, and tests run in parallel; `baseURL` points to it
+    (`page.goto('/controller')`). Several pages of one test (`context.newPage()`) share that server, e.g. controller and
+    view. The server's output is attached to a failed test.
+  - a JavaScript error on any page fails the test (`weberror`).
+  - `playedSounds(page)` lists the file names the page started with `play()` (buzzers only play on the controller);
+    Chromium runs with `--autoplay-policy=no-user-gesture-required`.
+  - Clocks: use Playwright's `page.clock` instead of waiting. Install it on every page of the test with the same time,
+    since the displays compute the running clock from the message time (`getNewTimerToStart`).
+  - Selectors: the existing ids (`#home`, `#away`, `#period`, `#game-clock`, ...) and German button texts; add a
+    `data-testid` only where neither works.
 
 ## Running
 

@@ -140,3 +140,7 @@ release
 
 # Playwright MCP (Screenshots/Snapshots)
 .playwright-mcp/
+
+# Browser tests (app/e2e): results, traces, report
+test-results/
+playwright-report/
