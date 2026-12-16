@@ -713,10 +713,7 @@ export function Controller() {
     openPeriodSelectDialog(
       setPeriod,
       setIsCurrentlyPause,
-      JSON.stringify({
-        period: period(),
-        isCurrentlyPause: isCurrentlyPause(),
-      }),
+      { period: period(), isCurrentlyPause: isCurrentlyPause() },
       gameSettings(),
     );
   }
@@ -1135,7 +1132,6 @@ export function Controller() {
               onClick={() => startStopGameClock()}
               label={gameClockRunning() ? '\u23F8' : '\u23F5'}
             />
-            <GameClockDialog />
           </div>
           <div id="period" class="rs-2 cs-12">
             <span class="center r-1 cs-6 tile-label">PERIODE</span>
@@ -1341,6 +1337,7 @@ export function Controller() {
       <div class="controller-dialogs" style={dialogColors()}>
         <AlertDialog />
         <NumberInputDialog />
+        <GameClockDialog />
         <DisplaySettingsDialog />
         <ControllerSettingsDialog />
         <TeamSettingsDialog />
@@ -1568,12 +1565,6 @@ export function Controller() {
   display: grid;
   grid-template-columns: repeat(12, 1fr);
   grid-template-rows: 1fr 1fr;
-}
-
-#game-clock dialog form {
-  display: grid;
-  grid-template-columns: repeat(8, 1fr);
-  grid-template-rows: repeat(3, 1fr);
 }
 
 #period {

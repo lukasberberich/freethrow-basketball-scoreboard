@@ -76,21 +76,24 @@ export async function clickMenu(controller, label) {
 export async function selectPeriod(controller, label) {
   await controller.locator('#period .display').click();
   const dialog = controller.locator('dialog.period-dialog');
-  await dialog.locator('select').selectOption({ label });
+  await dialog.getByRole('button', { name: label, exact: true }).click();
+  await expect(dialog).not.toBeVisible();
+}
+
+/** Sets the stopped game clock with its dialog (mode "Ablaufzeit"), by typing into its fields. */
+export async function setGameClock(controller, { minutes = 0, seconds = 0, tenthSeconds = 0 }) {
+  await gameClock(controller).click();
+  const dialog = controller.locator('dialog.gameclock-dialog');
+  await clockField(controller, 'Minuten').fill(String(minutes));
+  await clockField(controller, 'Sekunden').fill(String(seconds));
+  await clockField(controller, 'Zehntel').fill(String(tenthSeconds));
   await dialog.getByRole('button', { name: 'OK' }).click();
   await expect(dialog).not.toBeVisible();
 }
 
-/** Sets the stopped game clock with its dialog (mode "Ablaufzeit"). */
-export async function setGameClock(controller, { minutes = 0, seconds = 0, tenthSeconds = 0 }) {
-  await gameClock(controller).click();
-  const dialog = controller.locator('dialog.gameclock-dialog');
-  await dialog.locator('select[name="minutes"]').selectOption(String(minutes));
-  await dialog.locator('select[name="seconds"]').selectOption(String(seconds));
-  await dialog.locator('select[name="tenthSeconds"]').selectOption(String(tenthSeconds));
-  await dialog.getByRole('button', { name: 'OK' }).click();
-  await expect(dialog).not.toBeVisible();
-}
+/** A field of the game clock dialog: 'Minuten', 'Sekunden' or 'Zehntel'. */
+export const clockField = (controller, name) =>
+  controller.locator('dialog.gameclock-dialog').getByRole('textbox', { name, exact: true });
 
 /** Expects the alert dialog with this title and closes it with OK. */
 export async function expectAlert(page, title) {

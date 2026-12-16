@@ -184,14 +184,24 @@ Wenn die Gameclock läuft, erscheint um das Interface des Controllers ein grüne
 grauer Rahmen, um den Zustand der Gameclock schneller erfassbar zu machen.
 
 Für manuelle Änderungen der Gameclock kann bei stehender Gameclock auf die aktuelle Zeit der Gameclock geklickt werden.
-Daraufhin erscheint ein Dialog, in dem die Minuten, Sekunden und Zehntel-Sekunden angepasst werden können.
+Daraufhin erscheint ein Dialog mit je einem Feld für Minuten, Sekunden und Zehntelsekunden.
 
-Ist als Periode `PREGAME` eingestellt, gibt es zwei Möglichkeiten die Uhr einzustellen:
+![Gameclock-Dialog](img/anleitung_img/gameclock_dialog.png)
 
-- Timer mit bestimmter Ablaufzeit: Hier werden Minuten, Sekunden, Zehntelsekunden eingestellt, die ablaufen sollen und
-  die Uhr wird gestartet.
-- Timer bis zu bestimmter Uhrzeit starten: Hier wird die Differenz bis zur gesetzten Uhrzeit eingestellt und die Uhr
-  wird gestartet.
+Die Zeit lässt sich so einstellen:
+
+- **Tippen**: In ein Feld klicken (der Inhalt wird markiert) und die neue Zahl eingeben. Mit Tab geht es ins nächste
+  Feld, Enter übernimmt die Zeit. Mehr als 90 Minuten bzw. 59 Sekunden sind nicht möglich.
+- **▲ / ▼** über und unter jedem Feld: ein Schritt mehr oder weniger, mit Übertrag (z.B. von `00:59.9` auf `01:00.0`).
+  Die Pfeiltasten im Feld und das Mausrad über einem Feld wirken genauso.
+
+Mit OK wird die Zeit übernommen, die Uhr startet dabei nicht.
+
+Ist als Periode `PREGAME` eingestellt, gibt es oben zwei Möglichkeiten die Uhr einzustellen:
+
+- `ABLAUFZEIT`: Die Zeit wird wie oben beschrieben eingestellt.
+- `BIS UHRZEIT`: Hier wird eine Uhrzeit gewählt (z.B. der Spielbeginn). Die Uhr wird auf die Differenz bis dahin
+  gestellt und sofort gestartet.
 
 #### Ballbesitzanzeigender Pfeil
 
@@ -209,8 +219,12 @@ Pause, danach wird die Anzeige auf die folgende Periode angepasst.
 Endet die letzte Periode (oder eine Verlängerung) unentschieden, erscheint der Dialog
 `UNENTSCHIEDEN – VERLÄNGERUNG STARTEN?`. Mit OK startet die Pause vor der Verlängerung und danach die Verlängerung.
 
-Für eine manuelle Anpassung der Periode kann auf die aktuelle Periode geklickt werden und im sich öffnenden Dialog die
-korrekte Periode ausgewählt werden (`PREGAME`, `Q 1`, `Q 1 - PAUSE`,...).
+Für eine manuelle Anpassung der Periode kann auf die aktuelle Periode geklickt werden. Im sich öffnenden Dialog gibt es
+für jede Periode eine Kachel und darunter eine kleinere Kachel `PAUSE` für die Pause nach dieser Periode, darunter
+getrennt die Verlängerungen (bis `OT 5`). Die aktuelle Periode ist hervorgehoben. Ein Klick auf eine Kachel stellt die
+Periode ein und schließt den Dialog.
+
+![Periodenauswahl](img/anleitung_img/period_dialog.png)
 
 #### Timeout-Uhr
 

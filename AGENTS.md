@@ -99,9 +99,9 @@ The root `package.json` only holds tooling (esbuild, the `node` binary for packa
   - Helpers in [e2e/helpers.js](app/e2e/helpers.js): `open(page, route)` / `reload(page)` wait until the page's
     WebSocket has answered every `READ.*` of `init()` (a late answer would otherwise overwrite what the test just did,
     e.g. the selected period), so use them instead of `page.goto` / `page.reload` on controller, view and stream.
-    `selectPeriod`, `setGameClock`, `clickMenu` (the ⋮ menu opens on hover), `expectAlert`;
-    `syncDisplay(controller, view)` adds a foul and waits for it on the view, so everything sent before has arrived
-    (needed before asserting that something did _not_ change there).
+    `selectPeriod` (clicks the period's tile), `setGameClock` (fills the fields, `clockField(page, 'Minuten')`),
+    `clickMenu` (the ⋮ menu opens on hover), `expectAlert`; `syncDisplay(controller, view)` adds a foul and waits for it
+    on the view, so everything sent before has arrived (needed before asserting that something did _not_ change there).
   - Clocks: `pauseClock(page, time)` before `open` installs Playwright's fake clock and pauses it, so `Date`, timeouts
     and the clock intervals only move with `page.clock.runFor(ms)` (deterministic, e.g. the 3 s before a pause). It
     stays across reloads. Give every page of a test the same time, since the displays compute the running clock from the
@@ -346,7 +346,12 @@ answers with an existing write action). When you add or rename an action, change
   (config.json), edited in [ControllerSettingsDialog.jsx](app/client/src/components/ControllerSettingsDialog.jsx) (menu
   `CONTROLLER-EINSTELLUNGEN`, also holds `CONFIG.CONTROLLER_SWAPPED`). Borders use `var(--line-color)`. Nothing is kept
   in `localStorage`.
-- Dialogs are separate components in [app/client/src/components/](app/client/src/components/) (`*Dialog.jsx`).
+- Dialogs are separate components in [app/client/src/components/](app/client/src/components/) (`*Dialog.jsx`). All of
+  them sit in the `.controller-dialogs` wrapper, outside `#main` (whose grid and button styles would apply).
+- The game clock dialog ([GameClockDialog.jsx](app/client/src/components/GameClockDialog.jsx)) has one field each for
+  minutes, seconds and tenths (typing, ▲ / ▼, arrow keys, mouse wheel, Enter = OK); the rules are pure functions in
+  [clockinput.js](app/client/src/clockinput.js) (tested in `clockinput.test.js`). The period dialog shows tiles from
+  `getPeriodTiles()` in `gametime.js` (up to `MAX_OVERTIMES` = 5 overtimes).
 
 ### View and Stream: passive displays
 

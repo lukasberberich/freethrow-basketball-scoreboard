@@ -6,6 +6,7 @@ import {
   getPeriodConfig,
   getPeriodDisplay,
   getPeriodOptions,
+  getPeriodTiles,
   getPreset,
   isLastPeriodOrLater,
   isOvertime,
@@ -167,8 +168,32 @@ describe('getPeriodOptions', () => {
     expect(options[2]).toEqual({ label: 'Q 1 - PAUSE', period: 1, isCurrentlyPause: true });
   });
 
-  it('has 6 overtimes by default and no pause after the last one', () => {
+  it('has 5 overtimes by default and no pause after the last one', () => {
     const options = getPeriodOptions(adults);
-    expect(options.at(-1)).toEqual({ label: 'OT 6', period: 10, isCurrentlyPause: false });
+    expect(options.at(-1)).toEqual({ label: 'OT 5', period: 9, isCurrentlyPause: false });
+  });
+});
+
+describe('getPeriodTiles', () => {
+  it('groups PREGAME, the periods and the overtimes with the pause after each', () => {
+    const tiles = getPeriodTiles(adults, 2);
+    expect(tiles.pregame).toEqual({ label: 'PREGAME', period: 0, isCurrentlyPause: true });
+    expect(tiles.periods.map((c) => [c.play.label, c.pause?.label])).toEqual([
+      ['Q 1', 'Q 1 - PAUSE'],
+      ['Q 2', 'Q 2 - PAUSE'],
+      ['Q 3', 'Q 3 - PAUSE'],
+      ['Q 4', 'Q 4 - PAUSE'],
+    ]);
+    // no pause after the last overtime offered
+    expect(tiles.overtimes.map((c) => [c.play.label, c.pause?.label])).toEqual([
+      ['OT 1', 'OT 1 - PAUSE'],
+      ['OT 2', undefined],
+    ]);
+  });
+
+  it('holds every option of getPeriodOptions once', () => {
+    const tiles = getPeriodTiles(u12);
+    const all = [tiles.pregame, ...[...tiles.periods, ...tiles.overtimes].flatMap((c) => [c.play, c.pause])];
+    expect(all.filter(Boolean)).toEqual(getPeriodOptions(u12));
   });
 });

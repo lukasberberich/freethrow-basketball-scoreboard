@@ -46,7 +46,7 @@ test('Leertaste startet die Gameclock nicht, solange ein Dialog offen ist', asyn
   await open(page, '/controller');
   await selectPeriod(page, 'Q 1');
 
-  // focus on a select (period, game clock) or on a button (confirm dialog)
+  // focus on a tile (period), the time field (game clock) or on a button (confirm dialog)
   const dialogs = [
     ['dialog.period-dialog', () => periodDisplay(page).click()],
     ['dialog.gameclock-dialog', () => gameClock(page).click()],
@@ -58,8 +58,7 @@ test('Leertaste startet die Gameclock nicht, solange ein Dialog offen ist', asyn
     await expect(dialog).toBeVisible();
     await page.keyboard.press('Space');
     await expect(startStopButton(page)).toHaveText(CLOCK_STOPPED);
-    // space may have pressed the focused button (cancel) and closed the dialog; on a select it opens its list, which
-    // Escape would close instead of the dialog
+    // space may have pressed the focused button (cancel, or the current period's tile) and closed the dialog
     if (await dialog.isVisible()) {
       await dialog.locator('.cancel').click();
     }
@@ -157,7 +156,7 @@ test.describe('PREGAME bis zu einer Uhrzeit', () => {
 
     await gameClock(page).click();
     const dialog = page.locator('dialog.gameclock-dialog');
-    await dialog.locator('select').first().selectOption('uhrzeit');
+    await dialog.getByRole('button', { name: 'BIS UHRZEIT' }).click();
     await dialog.locator('input[name="uhrzeit"]').fill('18:30');
     await dialog.getByRole('button', { name: 'OK' }).click();
     await expectAlert(page, 'UHRZEIT LIEGT IN DER VERGANGENHEIT');

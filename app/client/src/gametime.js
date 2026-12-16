@@ -139,12 +139,15 @@ export function getPeriodDisplay(settings, period) {
   return 'OT ' + (period - settings.periods.length);
 }
 
+/** Overtimes offered in the period dialog. */
+export const MAX_OVERTIMES = 5;
+
 /**
  * Options for the period selection dialog: PREGAME, every period with and without pause, overtimes.
  *
  * @returns {{ label: string; period: number; isCurrentlyPause: boolean }[]}
  */
-export function getPeriodOptions(settings, maxOvertimes = 6) {
+export function getPeriodOptions(settings, maxOvertimes = MAX_OVERTIMES) {
   const options = [{ label: getPeriodDisplay(settings, 0), period: 0, isCurrentlyPause: true }];
   const lastPeriod = settings.periods.length + maxOvertimes;
   for (let p = 1; p <= lastPeriod; p++) {
@@ -155,4 +158,33 @@ export function getPeriodOptions(settings, maxOvertimes = 6) {
     }
   }
   return options;
+}
+
+/**
+ * The options of `getPeriodOptions` grouped for the period dialog's tiles: PREGAME, then one column per period (the
+ * period and the pause after it), regular periods and overtimes apart.
+ *
+ * @param {GameSettings} settings the game time settings (number of periods, period label)
+ * @param {number} [maxOvertimes] overtimes offered; the last one has no pause after it
+ * @returns {{
+ *   pregame: { label: string; period: number; isCurrentlyPause: boolean };
+ *   periods: { play: object; pause: object | null }[];
+ *   overtimes: { play: object; pause: object | null }[];
+ * }}
+ */
+export function getPeriodTiles(settings, maxOvertimes = MAX_OVERTIMES) {
+  const options = getPeriodOptions(settings, maxOvertimes);
+  const columns = [];
+  for (const option of options.slice(1)) {
+    if (option.isCurrentlyPause) {
+      columns[columns.length - 1].pause = option;
+    } else {
+      columns.push({ play: option, pause: null });
+    }
+  }
+  return {
+    pregame: options[0],
+    periods: columns.filter((c) => !isOvertime(settings, c.play.period)),
+    overtimes: columns.filter((c) => isOvertime(settings, c.play.period)),
+  };
 }
